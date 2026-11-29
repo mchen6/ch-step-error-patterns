@@ -120,6 +120,10 @@
                   "title": "mocha's number for a failure this line is part of: its title, title lines and error, paired",
                   "type": "integer",
                   "minimum": 1
+                },
+                "failedTest": {
+                  "title": "a test runner's line naming a failed test (pytest's FAILED line or section header, go's --- FAIL:, unittest's FAIL:, cargo's ... FAILED, node --test's ✖, Jest's ●, TAP's not ok): one per test",
+                  "const": true
                 }
               },
               "required": [
