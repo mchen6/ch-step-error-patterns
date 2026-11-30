@@ -122,7 +122,7 @@
                   "minimum": 1
                 },
                 "failedTest": {
-                  "title": "a test runner's line naming a failed test (pytest's FAILED line or section header, go's --- FAIL:, unittest's FAIL:, cargo's ... FAILED, node --test's ✖, Jest's ●, TAP's not ok): one per test",
+                  "title": "a line shaped like a test runner's naming a failed test (pytest's FAILED line or section header, go's --- FAIL:, unittest's FAIL:, cargo's ... FAILED, node --test's ✖, Jest's ●, TAP's not ok), one per test: log text, which the log's author writes, never a verdict",
                   "const": true
                 }
               },

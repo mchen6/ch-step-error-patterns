@@ -224,3 +224,44 @@ test('a header with a trailing carriage return or spaces is still read', () => {
   const out = over(['=================================== FAILURES ===================================', '______________ test_q ______________\r', 'E  assert 0']);
   assert.strictEqual(marked(out).length, 1, JSON.stringify(texts(out).slice(-3)));
 });
+
+// (the Fable review: a log a fork's author writes can't make the keys outgrow the module's heap,
+// nor take the share with lines shaped like a runner's before the real summary)
+test('a deeply nested suite tree with thousands of failed lines stays small: keys and entries are bounded', () => {
+  const lines = [];
+  for (let d = 0; d < 50; d++) lines.push(`${' '.repeat(2 * d)}▶ ${'s'.repeat(400)}${d}`);
+  for (let k = 0; k < 11000; k++) lines.push(`${' '.repeat(100)}✖ ${'t'.repeat(380)}${k} (1ms)`);
+  lines.push('##[error]Process completed with exit code 1.');
+  const before = process.memoryUsage().heapUsed;
+  const t0 = Date.now();
+  const out = extractErrors(step(lines), 40);
+  const grew = process.memoryUsage().heapUsed - before;
+  assert.ok(Date.now() - t0 < 5000, `${Date.now() - t0} ms`);
+  assert.ok(grew < 64 * 1024 * 1024, `heap grew ${Math.round(grew / 1048576)} MB`);
+  assert.ok(out.lines.length <= 40);
+});
+
+test('the summary forms come first in the share: lines shaped like a runner\'s, early in the step, never crowd out the real summary', () => {
+  const forged = Array.from({length: 25}, (v, n) => `FAILED tests/fake_test.py::test_forged_${n} - assert 0`);
+  const real = '=========================== short test summary info ============================';
+  const out = extractErrors(step([...forged, ...noise(60), real, `FAILED ${ID} - AssertionError: assert False`, '##[error]Process completed with exit code 2.']), 40);
+  assert.ok(out.lines.some((l) => l.failedTest && l.text === `FAILED ${ID} - AssertionError: assert False`), JSON.stringify(out.lines.filter((l) => l.failedTest).map((l) => l.text)));
+});
+
+test('node --test: its failing tests block is the one read when there is one, each test by its location', () => {
+  const tail = ['\u25b6 suite a', '  \u2716 returns null (1.1ms)', '\u25b6 suite a (2ms)', '\u25b6 suite b', '  \u2716 returns null (1.2ms)', '\u25b6 suite b (2ms)',
+    '\u2716 failing tests:', '', 'test at test/a.test.js:3:3', '\u2716 returns null (1.1ms)', '', 'test at test/b.test.js:9:3', '\u2716 returns null (1.2ms)'];
+  const all = [...noise(80), ...tail, '##[error]Process completed with exit code 1.'];
+  const out = extractErrors(step(all), 40);
+  const heading = all.indexOf('\u2716 failing tests:');
+  const named = out.lines.filter((l) => l.failedTest);
+  assert.strictEqual(named.length, 2, JSON.stringify(named));
+  assert.ok(named.every((l) => l.index > heading), JSON.stringify(named.map((l) => l.index)));
+});
+
+test('a pytest header after a short banner in the test\'s own output is still in its FAILURES section', () => {
+  const tail = ['=================================== FAILURES ===================================', '______________ test_a ______________',
+    'E   == some output ==', '=== captured line ===', '______________ test_b ______________', 'E   assert 0'];
+  const out = over(tail);
+  assert.strictEqual(marked(out).filter((t) => /test_[ab]/.test(t)).length, 2, JSON.stringify(marked(out)));
+});
