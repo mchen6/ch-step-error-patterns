@@ -31,7 +31,7 @@ The values are log text and can hold what a test compared. A value the screen
 judges not to be words, a number or a name is withheld as `<withheld>`, or, for
 a whole line, `<value line withheld>`. The same screen covers `lines`: each
 step's kept lines are judged together, in log order, and a value withheld there
-reaches the failure signature as `<withheld>` (`rules` 6, so a cache keyed on the
+reaches the failure signature as `<withheld>` (`rules` 7, so a cache keyed on the
 rules is rebuilt).
 
 Words in most scripts (including Chinese, Japanese, Korean, Cyrillic, Arabic
@@ -82,10 +82,13 @@ the real version is published (publishing the real version without
 `--tag` moves `latest` to it), so publish the real version before the
 package's name is given to anyone. Then **Settings → Trusted publishing → GitHub
 Actions** with owner `mchen6`, repository `ch-step-error-patterns`, workflow
-`publish.yml`, allowing `npm publish` as well as `npm stage publish`;
+`publish.yml`, environment `npm-release`, allowing `npm publish` as well as
+`npm stage publish`;
 then **Settings → Publishing access → Require two-factor authentication
 and disallow tokens**. A new trusted-publisher configuration must publish
-once within two days or it expires.
+once within two days or it expires. The publish job runs in the
+repository's `npm-release` environment and waits there for the
+maintainer's approval before it publishes.
 
 ## License
 
