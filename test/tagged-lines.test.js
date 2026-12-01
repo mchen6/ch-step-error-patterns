@@ -27,9 +27,12 @@ test('a skipped test with no tag is no error either', () => {
 });
 
 test('a failing test under a tag is an error, as it is with none', () => {
-  for (const line of ['[a.test.js] ✖ the plugin route (9.4ms)', 'web-1  | ✖ the plugin route', '@acme/core:test: ● suite › compares', '[1] not ok 4 - compares']) {
+  for (const line of ['[a.test.js] ✖ the plugin route (9.4ms)', 'web-1  | ✖ the plugin route', '[1] not ok 4 - compares']) {
     assert.deepStrictEqual(kinds(line), ['error'], line);
   }
+  // (Jest's ● under a tag, after its tagged FAIL <file> line)
+  const jest = extractErrors([{name: 'Run x', lines: ['@acme/core:test: FAIL src/a.test.ts', '@acme/core:test: ● suite › compares']}], 40).lines.filter((l) => l.kind !== 'tail').map((l) => l.kind);
+  assert.deepStrictEqual(jest, ['error', 'error']);
 });
 
 test('a tag on anything else changes nothing', () => {
@@ -53,8 +56,8 @@ test('a Rust panic with a thread id is a panic: its message is kept beside it', 
   }
 });
 
-test('these rules are version 7: a signature made under an earlier one is read again', () => {
-  assert.strictEqual(RULES, 7);
+test('these rules are version 8: a signature made under an earlier one is read again', () => {
+  assert.strictEqual(RULES, 8);
 });
 
 test('a file named after a severity is a runner\'s tag; a severity alone is the line\'s own', () => {

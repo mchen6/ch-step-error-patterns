@@ -44,8 +44,8 @@ const pytestTail = [
 ];
 const texts = (out) => out.lines.map((l) => l.text);
 
-test('rules 7: the lines kept change, so a cache keyed on the rules is rebuilt', () => {
-  assert.strictEqual(RULES, 7);
+test('rules 8: the lines kept change, so a cache keyed on the rules is rebuilt', () => {
+  assert.strictEqual(RULES, 8);
 });
 
 test('pytest: the failing test\'s FAILED summary line is kept, after hundreds of errors passing tests logged', () => {
@@ -84,7 +84,7 @@ test('other runners\' failed-test lines are kept the same way', () => {
     ['unittest', ['======================================================================', 'FAIL: test_restore_ignores_hidden (tests.test_tray.TrayTest)', '----------------------------------------------------------------------', 'AssertionError: True is not false'], 'FAIL: test_restore_ignores_hidden (tests.test_tray.TrayTest)'],
     ['cargo', ['test tray::restore_ignores_hidden ... FAILED', 'failures:', '    tray::restore_ignores_hidden', 'test result: FAILED. 9 passed; 1 failed'], 'test tray::restore_ignores_hidden ... FAILED'],
     ['node --test', ['✖ restore ignores hidden state (1.2ms)', '  AssertionError [ERR_ASSERTION]: true !== false'], '✖ restore ignores hidden state (1.2ms)'],
-    ['jest', ['  ● Tray › restore ignores hidden state', '    expect(received).toBe(expected)'], '  ● Tray › restore ignores hidden state'],
+    ['jest', ['FAIL src/tray.test.js', '  ● Tray › restore ignores hidden state', '    expect(received).toBe(expected)'], '  ● Tray › restore ignores hidden state'],
     ['tap', ['not ok 7 - restore ignores hidden state', '  ---', '  operator: equal'], 'not ok 7 - restore ignores hidden state'],
   ];
   for (const [runner, tail, name] of cases) {
@@ -264,4 +264,21 @@ test('a pytest header after a short banner in the test\'s own output is still in
     'E   == some output ==', '=== captured line ===', '______________ test_b ______________', 'E   assert 0'];
   const out = over(tail);
   assert.strictEqual(marked(out).filter((t) => /test_[ab]/.test(t)).length, 2, JSON.stringify(marked(out)));
+});
+
+// (rules 8: Jest's ● is Jest's only after its FAIL <file> line in the same step)
+test('another tool\'s bullet is no failed test and no error: systemctl\'s status, a ● before Jest\'s FAIL line, in another step', () => {
+  const systemctl = ['● ssh.service - OpenBSD Secure Shell server', '     Loaded: loaded (/lib/systemd/system/ssh.service; enabled)', '     Active: active (running)'];
+  let out = extractErrors(step([...noise(10), ...systemctl, 'Error: deploy failed', '##[error]Process completed with exit code 1.']), 40);
+  assert.deepStrictEqual(marked(out), [], 'no failed test');
+  assert.ok(!out.lines.some((l) => l.text.startsWith('● ssh.service') && l.kind !== 'tail'), 'no error');
+  // (a ● before Jest's FAIL line: not Jest's; one after it: Jest's)
+  out = extractErrors(step(['● a checklist item', 'FAIL src/a.test.js', '  ● suite › breaks', '##[error]Process completed with exit code 1.']), 40);
+  assert.deepStrictEqual(marked(out), ['  ● suite › breaks']);
+  // (Jest's FAIL line in another step: not this one's)
+  out = extractErrors([{name: 'Run jest', lines: ['FAIL src/a.test.js']}, {name: 'Run deploy', lines: ['● web.service - the web', 'Error: down', '##[error]Process completed with exit code 1.']}], 40);
+  assert.deepStrictEqual(marked(out), []);
+  // (unittest's FAIL: and go's --- FAIL: are no Jest FAIL line)
+  out = extractErrors(step(['FAIL: test_x (tests.T)', '● a bullet', '--- FAIL: TestY (0.01s)', '● another', '##[error]Process completed with exit code 1.']), 40);
+  assert.ok(!marked(out).some((t) => t.includes('●')), JSON.stringify(marked(out)));
 });
