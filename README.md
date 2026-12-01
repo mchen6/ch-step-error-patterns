@@ -38,7 +38,11 @@ test's own name, where its runner prints it as an identifier (go's
 `test module::name … FAILED`), is a name, not a value, and this screen keeps
 it (the redactor still runs on it, as on every line); its parameters
 (`[...]`, or a go subtest after `/`) are screened. A node --test title is free
-text, screened like any line. An operating system's error and signal names
+text, screened like any line. A step's name, as the workflow gives it (a run
+step's is `Run <its command>`), is screened like a line too, wherever the
+answer names it (`failingStep`, each line's `step`, `details`); a run step
+keeps its `Run` label. This is rules version 9, so a cache keyed on the rules
+is rebuilt once. An operating system's error and signal names
 (`ENOENT`, `ETXTBSY`, `SIGXCPU`) read as names, and so does the module a known
 message names (python's `No module named '…'`, node's and TypeScript's
 `Cannot find module '…'`), when it has its ecosystem's shape (a python dotted

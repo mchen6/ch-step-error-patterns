@@ -56,8 +56,8 @@ test('a Rust panic with a thread id is a panic: its message is kept beside it', 
   }
 });
 
-test('these rules are version 8: a signature made under an earlier one is read again', () => {
-  assert.strictEqual(RULES, 8);
+test('these rules are version 9: a signature made under an earlier one is read again', () => {
+  assert.strictEqual(RULES, 9);
 });
 
 test('a file named after a severity is a runner\'s tag; a severity alone is the line\'s own', () => {
