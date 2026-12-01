@@ -44,8 +44,8 @@ const pytestTail = [
 ];
 const texts = (out) => out.lines.map((l) => l.text);
 
-test('rules 6: the lines kept change, so a cache keyed on the rules is rebuilt', () => {
-  assert.strictEqual(RULES, 6);
+test('rules 7: the lines kept change, so a cache keyed on the rules is rebuilt', () => {
+  assert.strictEqual(RULES, 7);
 });
 
 test('pytest: the failing test\'s FAILED summary line is kept, after hundreds of errors passing tests logged', () => {
