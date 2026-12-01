@@ -41,9 +41,12 @@ it (the redactor still runs on it, as on every line); its parameters
 text, screened like any line. An operating system's error and signal names
 (`ENOENT`, `ETXTBSY`, `SIGXCPU`) read as names, and so does the module a known
 message names (python's `No module named '…'`, node's and TypeScript's
-`Cannot find module '…'`), when it has its ecosystem's shape: a python dotted
-name, or an npm name in lower case. A relative path there is screened like
-any text.
+`Cannot find module '…'`), when it has its ecosystem's shape (a python dotted
+name, or an npm name in lower case) and each part of it reads as a name (it
+starts with a letter, is at most 20 characters, and has at most two digits
+and two changes of case). A relative path there, or a part like a hash or an
+id, is screened like any text; a short random word of letters only can still
+be kept as a name.
 
 Each kept line also says where it came from (`source`): the step's position,
 the line's index in the input, and whether it was read as a logger's record.
