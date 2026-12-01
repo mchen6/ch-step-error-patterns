@@ -47,7 +47,8 @@ test('runner and tool patterns', () => {
     ['npm error code 1', ['error']],
     ['    console.error', []],
     ['PASS tests/error.test.js', []],
-    ['  ● adds › two numbers', ['error']],
+    // (Jest's ● alone, with no FAIL <file> line before it: any tool's bullet -- rules 8)
+    ['  ● adds › two numbers', []],
     ['    expect(received).toBe(expected) // Object.is equality', ['assert']],
     ['    Expected: 4', ['assert']],
     ['    Received: 3', ['assert']],
@@ -115,7 +116,7 @@ test('falls back to the tail when nothing matches', () => {
   const out = extractErrors([{name: '(top)', lines: ['set up']}, {name: 'Run make', lines}, {name: 'Post job cleanup', lines: ['bye']}], 40);
   assert.strictEqual(out.failingStep, null);
   assert.deepStrictEqual(out.lines.map((l) => [l.step, l.index, l.kind]), lines.slice(5).map((_, i) => ['Run make', i + 5, 'tail']));
-  assert.deepStrictEqual(extractErrors([], 40), {failingStep: null, lines: [], truncated: false, rules: 7});
+  assert.deepStrictEqual(extractErrors([], 40), {failingStep: null, lines: [], truncated: false, rules: 8});
 });
 
 test('caps at maxLines and sets truncated, keeping the failing step\'s exit and first errors', () => {
@@ -172,10 +173,10 @@ test('a continue-on-error step (conclusion success) is passed over; conclusions 
 test('console.error blocks do not displace a Jest failure under maxLines', () => {
   const lines = [];
   for (let i = 0; i < 40; i++) lines.push('    console.error', `      warning ${i} from tests/error.test.js`, '');
-  lines.push('  ● adds › two numbers', '    expect(received).toBe(expected) // Object.is equality', '    Expected: 4', '    Received: 3',
+  lines.push('FAIL tests/add.test.js', '  ● adds › two numbers', '    expect(received).toBe(expected) // Object.is equality', '    Expected: 4', '    Received: 3',
     '      at Object.<anonymous> (tests/add.test.js:3:9)', '##[error]Process completed with exit code 1.');
   const out = extractErrors([{name: 'Run npx jest', lines}], 10);
-  assert.deepStrictEqual(out.lines.filter((l) => l.kind !== 'tail').map((l) => l.kind), ['error', 'assert', 'assert', 'assert', 'stack', 'exit']);
+  assert.deepStrictEqual(out.lines.filter((l) => l.kind !== 'tail').map((l) => l.kind), ['error', 'error', 'assert', 'assert', 'assert', 'stack', 'exit']);
 });
 
 test('handler validates stepConclusions', async () => {
@@ -294,9 +295,9 @@ test('Node\'s internal frames are skipped, and do not use up the two frames an e
 });
 
 test('the output names its rules version, so a scenario can tell old extractions from new', async () => {
-  assert.strictEqual(extractErrors([{name: 'Run x', lines: ['Error: x']}], 40).rules, 7);
+  assert.strictEqual(extractErrors([{name: 'Run x', lines: ['Error: x']}], 40).rules, 8);
   const {output} = await extract({steps: [{name: 'Run x', lines: ['Error: x']}]});
-  assert.strictEqual(output.rules, 7);
+  assert.strictEqual(output.rules, 8);
 });
 
 // The reviewer's review of #1 (2026-11-13).
