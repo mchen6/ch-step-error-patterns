@@ -30,9 +30,13 @@ ended them before it.
 The values are log text and can hold what a test compared. A value the screen
 judges not to be words, a number or a name is withheld as `<withheld>`, or, for
 a whole line, `<value line withheld>`. The same screen covers `lines`: each
-step's kept lines are judged together, in log order, and a value withheld there
-reaches the failure signature as `<withheld>` (`rules` 7, so a cache keyed on the
-rules is rebuilt).
+step's kept lines are judged in runs of neighbouring lines, in log order,
+before any cut, and a value withheld there reaches the failure signature as
+`<withheld>` (`rules` 7, so a cache keyed on the rules is rebuilt). A failed
+test's own name, as its runner prints it (go's `--- FAIL:`, pytest's
+`FAILED`/`ERROR`, cargo's `test … FAILED`, node's `✖`), is a name, not a
+value, and is kept; its parameters (`[...]`, or a go subtest after `/`) are
+screened.
 
 Words in most scripts (including Chinese, Japanese, Korean, Cyrillic, Arabic
 and the Indic scripts) read as words, and common symbols (a test runner's `●`,

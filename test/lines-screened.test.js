@@ -123,8 +123,9 @@ test('in a path, a segment that looks generated does not stop the screen of the 
   // (two runs of three consonants, no word of code, and a Cyrillic letter
   // with a Greek one, made at run time)
   const CONSONANTS = 'bcdfghjklmnpqrstvwxz';
-  const CODE = new Set(['css', 'sql', 'tcp', 'udp', 'tls', 'ssl', 'ssh', 'dns', 'src', 'cmd', 'ctx', 'msg', 'pkg', 'tmp', 'cfg', 'std', 'xml']);
-  const three = () => { for (;;) { const t = pick(CONSONANTS, 3); if (!CODE.has(t)) return t; } };
+  // (never one the screen reads as a word of code: its own list)
+  const {NO_VOWEL} = require('../lib/values');
+  const three = () => { for (;;) { const t = pick(CONSONANTS, 3); if (!NO_VOWEL.has(t)) return t; } };
   const seg = `${three()}-${three()}`;
   const mixed = pick(CYRILLIC, 1) + pick('\u03b1\u03b2\u03b3\u03b4\u03b5\u03b6\u03b7\u03b8', 1);
   const shown = screenLine(`x: ${seg}/${mixed}`);
@@ -140,7 +141,8 @@ test('kept lines far apart in the log are screened apart', () => {
   const lines = ['FAIL src/a.md:12', `  ${v}`, ...Array.from({length: 47}, (_, i) => `progress ${i}`), '  pqrs', ...Array.from({length: 14}, (_, i) => `more ${i}`)];
   const out = run(lines);
   const far = out.lines.find((l) => l.index === 49);
-  if (far != null) assert.strictEqual(far.text, '  pqrs', JSON.stringify(out.lines.map((l) => [l.index, l.text])));
+  assert.ok(far != null, JSON.stringify(out.lines.map((l) => [l.index, l.text])));
+  assert.strictEqual(far.text, '  pqrs', JSON.stringify(out.lines.map((l) => [l.index, l.text])));
   assert.ok(!out.lines.some((l) => l.text.includes(v)));
 });
 
@@ -274,7 +276,8 @@ test('a path\'s spans after the fold land on the right characters (a ligature an
   const seg = `${pick(CONSONANTS, 3)}-${pick(CONSONANTS, 3)}`;
   const t = `x: /a/\ufb00${seg}/\u{10781}x`;
   const s = screenLine(t);
-  assert.ok(!s.includes(seg.slice(-2)), s);
+  // (the marks' own letters taken out first: "th", "hh", "ld" are inside them)
+  assert.ok(!s.replace(/<value line withheld>|<withheld>/g, '').includes(seg.slice(-2)), s);
   assert.ok(!/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/.test(s), 'no half of a pair');
 });
 
@@ -352,4 +355,83 @@ test('a decomposed line that fits once composed is whole: not cut, its place kep
   const out = run([`AssertionError: '${v}' == 'x'`, `+ ${words}`, `- 'x'`]);
   const b = out.details == null ? null : out.details.blocks[0];
   assert.ok(b != null && b.cut === false, JSON.stringify(b && {cut: b.cut, places: b.places}));
+});
+
+// (the Fable high on the draft, 1) a line is screened whole, before the JSON
+// cut: a key the cut would split is judged as it is, never as the piece left
+// -- in the shapes a piece read alone could pass as (hex pairs, a byte list,
+// 5-character groups), at each place the cut can land in it
+test('a value the JSON cut would split is withheld whole, in any shape and wherever the cut lands; its mark kept', () => {
+  const shapes = {
+    'hex pairs': (b) => [...b].map((x) => x.toString(16).padStart(2, '0')).join(' '),
+    'a byte list': (b) => `[${[...b].join(', ')}]`,
+    '5-character groups': (b) => b.toString('hex').match(/.{1,5}/g).join(' '),
+  };
+  for (const [shape, fmt] of Object.entries(shapes)) {
+    for (let before = 5; before <= 50; before += 5) {
+      const key = fmt(crypto.randomBytes(32));
+      // (the JSON starts at the "{"; its cut keeps 200 characters of it)
+      const pad = 'x'.repeat(200 - before - '{"key":"'.length);
+      const line = `AssertionError: {"pad":"${pad}","key":"${key}","more":"${'y'.repeat(80)}"}`;
+      const text = run([line, '##[error]Process completed with exit code 1.']).lines[0].text;
+      assert.ok(!text.includes(key.slice(0, 11)), `${shape}, cut ${before} in: ${text}`);
+      assert.ok(!/<w[a-z]*\u2026$/.test(text) && !/<value l[a-z ]*\u2026$/.test(text), `no mark cut in half: ${text}`);
+    }
+  }
+});
+
+// (the Fable high on the draft, 2) a runner's duration reads
+test('a runner\'s duration reads: node --test\'s (5.879055ms), mocha\'s Timeout of 2000ms, go\'s (0.00s)', () => {
+  for (const line of ['\u2716 parses the header (5.879055ms)', 'Error: Timeout of 2000ms exceeded. For async tests and hooks, ensure "done()" is called', '--- FAIL: TestParse (0.00s)', 'took 120us, then 45ns']) {
+    const out = run([line, '##[error]Process completed with exit code 1.']);
+    assert.strictEqual(out.lines[0].text, line, JSON.stringify(out.lines));
+  }
+});
+
+test('node --test\'s suite mark (U+25B6) reads', () => {
+  const line = '\u25b6 the parser';
+  assert.strictEqual(screenLine(line), line);
+});
+
+// (the Fable high on the draft, 4) a failed test's own name, as its runner
+// prints it, is a name: kept, so two such tests never share a signature;
+// its parameters are screened
+test('a failed test\'s identifier-style name is kept, per runner; its parameters screened', () => {
+  const id = () => `Test${crypto.randomBytes(6).toString('base64url').replace(/[-_]/g, 'Q')}9`;
+  const go = id();
+  const py = `test_${crypto.randomBytes(5).toString('hex')}x`;
+  const cargo = `parse::tests::k${crypto.randomBytes(5).toString('hex')}`;
+  const node = id();
+  const secret = crypto.randomBytes(16).toString('hex');
+  const lines = [
+    `--- FAIL: ${go} (0.00s)`,
+    `--- FAIL: ${go}/case_${secret} (0.00s)`,
+    `FAILED tests/test_a.py::${py}[${secret}] - assert 1 == 2`,
+    `test ${cargo} ... FAILED`,
+    `\u2716 ${node} (5.879055ms)`,
+    '##[error]Process completed with exit code 1.'
+  ];
+  const out = run(lines);
+  const texts = out.lines.map((l) => l.text);
+  for (const name of [`--- FAIL: ${go} (0.00s)`, `test ${cargo} ... FAILED`, `\u2716 ${node} (5.879055ms)`]) assert.ok(texts.includes(name), `${name}\n${texts.join('\n')}`);
+  assert.ok(texts.some((t) => t.startsWith(`FAILED tests/test_a.py::${py}`)), texts.join('\n'));
+  assert.ok(!texts.some((t) => t.includes(secret)), `the parameters screened: ${texts.join('\n')}`);
+});
+
+// One real failing job's lines, from our own CI (countinghouse's local store
+// job, Windows, a metering test's timeout): what the model reads keeps the
+// test's name, its timeout and the file, and withholds nothing of them
+test('a real CI failure reads whole: mocha\'s numbered failure, its title, its timeout and the file', () => {
+  const lines = [
+    '  1 failing',
+    '',
+    '  1) metering 02: the local provider (LM1 B2)',
+    '       with --meter: two processes charging one key lose no charge:',
+    '     Error: Timeout of 20000ms exceeded. For async tests and hooks, ensure "done()" is called; if returning a Promise, ensure it resolves. (D:\\a\\countinghouse\\countinghouse\\test\\metering\\02-local-provider.js)',
+    '##[error]Process completed with exit code 1.'
+  ];
+  const out = run(lines);
+  const all = out.lines.map((l) => l.text).join('\n');
+  assert.ok(!all.includes(WITHHELD) && !all.includes(LINE_WITHHELD), all);
+  assert.ok(all.includes('Timeout of 20000ms exceeded'), all);
 });
