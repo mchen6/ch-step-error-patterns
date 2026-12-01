@@ -35,8 +35,8 @@ before any cut, and a value withheld there reaches the failure signature as
 `<withheld>` (`rules` 7, so a cache keyed on the rules is rebuilt). A failed
 test's own name, as its runner prints it (go's `--- FAIL:`, pytest's
 `FAILED`/`ERROR`, cargo's `test … FAILED`, node's `✖`), is a name, not a
-value, and is kept; its parameters (`[...]`, or a go subtest after `/`) are
-screened.
+value, and this screen keeps it (the redactor still runs on it, as on every
+line); its parameters (`[...]`, or a go subtest after `/`) are screened.
 
 Words in most scripts (including Chinese, Japanese, Korean, Cyrillic, Arabic
 and the Indic scripts) read as words, and common symbols (a test runner's `●`,
