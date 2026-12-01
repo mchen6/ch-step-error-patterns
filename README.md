@@ -38,7 +38,12 @@ test's own name, where its runner prints it as an identifier (go's
 `test module::name … FAILED`), is a name, not a value, and this screen keeps
 it (the redactor still runs on it, as on every line); its parameters
 (`[...]`, or a go subtest after `/`) are screened. A node --test title is free
-text, screened like any line.
+text, screened like any line. An operating system's error and signal names
+(`ENOENT`, `ETXTBSY`, `SIGXCPU`) read as names, and so does the module a known
+message names (python's `No module named '…'`, node's and TypeScript's
+`Cannot find module '…'`), when it has its ecosystem's shape: a python dotted
+name, or an npm name in lower case. A relative path there is screened like
+any text.
 
 Words in most scripts (including Chinese, Japanese, Korean, Cyrillic, Arabic
 and the Indic scripts) read as words, and common symbols (a test runner's `●`,
