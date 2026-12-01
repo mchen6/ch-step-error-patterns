@@ -497,6 +497,7 @@ test('a value in a known message\'s name position, out of its ecosystem\'s shape
   for (const make of cases) {
     const out = run([make(v), '##[error]Process completed with exit code 1.']);
     assert.ok(!out.lines.some((l) => l.text.includes(v)), `${make('<v>')}: ${JSON.stringify(out.lines)}`);
+    assert.ok(out.lines.some((l) => l.text.includes('<withheld>')), `${make('<v>')}: ${JSON.stringify(out.lines)}`);
   }
 });
 
@@ -513,10 +514,12 @@ test('a value in a module name\'s own shape is still withheld: each part must re
   for (const make of cases) {
     const out = run([make(v), '##[error]Process completed with exit code 1.']);
     assert.ok(!out.lines.some((l) => l.text.includes(v) || l.text.includes(lower)), `${make('<v>')}: ${JSON.stringify(out.lines)}`);
+    assert.ok(out.lines.some((l) => l.text.includes('<withheld>')), `${make('<v>')}: ${JSON.stringify(out.lines)}`);
   }
   for (const x of ['3f9a1c7e2b8d4f6a0e5c9b1d7a3f8e2c4b6d0a9f', 'f47ac10b-58cc-4372-a567-0e02b2c3d479']) {
     const out = run([`Error: Cannot find module '${x}'`, '##[error]Process completed with exit code 1.']);
     assert.ok(!out.lines.some((l) => l.text.includes(x)), x);
+    assert.ok(out.lines.some((l) => l.text.includes('<withheld>')), x);
   }
   // (and a name that reads as one is still kept)
   for (const line of [...['oauth2', 'grpc-js', 'es-abstract', 'v8'].map((x) => `Error: Cannot find module '${x}'`),
@@ -544,13 +547,20 @@ test('a module name\'s part: at most 20 characters, two digits, two changes from
   assert.ok(withheldName(py('a1Bc1DeF'), 'a1Bc1DeF'), 'three changes, digits between');
   assert.ok(withheldName(npm('9kqzxvbm'), '9kqzxvbm'), 'a digit first');
   assert.ok(withheldName(npm('lodash/../kqzxvbmw'), 'kqzxvbmw'), 'a path through ..');
+  assert.ok(withheldName(npm('./kqzxvbmw'), 'kqzxvbmw'), 'a relative path');
+  assert.ok(withheldName(npm('Kqzxvbmw'), 'Kqzxvbmw'), 'an npm name in upper case');
+  assert.ok(withheldName(py('kqzxvbmw-pymysql'), 'kqzxvbmw-pymysql'), 'not a python name');
   assert.ok(withheldName('npm error code ETXTBSYX', 'ETXTBSYX'), 'not an errno name');
   assert.ok(withheldName('npm error code EKQZXVBMW', 'EKQZXVBMW'), 'an E-word is not an errno name');
 });
 
-test('a module name whole: at most 64 characters, and at most two parts that don\'t read as words', () => {
-  const at64 = `google.extract.extract${'.es'.repeat(14)}`;
-  const at65 = `google.extract.protobuf${'.es'.repeat(14)}`;
+test('a module name whole: at most 64 characters and four digits, and at most two parts that don\'t read as words', () => {
+  assert.ok(keptLine(py('ab1.cd2.ef3.gh4')), 'four digits');
+  assert.ok(withheldName(py('ab1.cd2.ef3.gh4.ij5'), 'ab1.cd2.ef3.gh4.ij5'), 'five digits');
+  // (one part the screen would withhold, so the bound decides: kept as a
+  // name within it, screened past it)
+  const at64 = `kqzxvbmw.types${'.core'.repeat(10)}`;
+  const at65 = `kqzxvbmw.google${'.core'.repeat(10)}`;
   assert.strictEqual(at64.length, 64);
   assert.strictEqual(at65.length, 65);
   assert.ok(keptLine(py(at64)), '64');
