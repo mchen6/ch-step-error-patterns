@@ -620,3 +620,17 @@ test('a long step name cut at its bound keeps a withheld mark whole', () => {
   assert.ok(out.failingStep.length <= 200, String(out.failingStep.length));
   assert.ok(out.failingStep.endsWith(`${WITHHELD}…`), out.failingStep.slice(-30));
 });
+
+// (where failingStep came from, a position only, as a line's source gives its step's: a pack that holds the
+// names it handed in signs its own, so two names that differ only in a withheld value still sign apart)
+test('failingStepSource gives failingStep\'s position, a position only; null with it', () => {
+  const v = value();
+  const name = `Run deploy ${v}`;
+  const steps = [{name: 'Set up job', lines: ['ok']}, {name, lines: MOCHA_ASSERT}];
+  const out = extractErrors(steps, 40, [{name: 'Set up job', conclusion: 'success'}, {name, conclusion: 'failure'}]);
+  assert.deepStrictEqual(out.failingStepSource, {step: 1});
+  assert.ok(!JSON.stringify(out).includes(v));
+  assert.ok(out.lines.every((l) => l.source.step === out.failingStepSource.step));
+  const none = extractErrors([{name: 'Run t', lines: ['all good']}], 40, [{name: 'Run t', conclusion: 'success'}]);
+  assert.deepStrictEqual([none.failingStep, none.failingStepSource], [null, null]);
+});
