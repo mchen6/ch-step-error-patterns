@@ -435,3 +435,34 @@ test('a real CI failure reads whole: mocha\'s numbered failure, its title, its t
   assert.ok(!all.includes(WITHHELD) && !all.includes(LINE_WITHHELD), all);
   assert.ok(all.includes('Timeout of 20000ms exceeded'), all);
 });
+
+// (the re-check of the Fable high, item 4) a kept name is only an identifier
+// in its runner's own shape: a value in a node --test title, or shaped into
+// another runner's name, is screened as any text
+test('a value in a node --test title is withheld: a title is free text, never kept whole', () => {
+  const v = value();
+  const out = run([`✖ rejects token ${v} (1.234ms)`, '##[error]Process completed with exit code 1.']);
+  assert.ok(!out.lines.some((l) => l.text.includes(v)), JSON.stringify(out.lines));
+});
+
+test('a value shaped into another runner\'s name is withheld: the name is held to its runner\'s identifier shape', () => {
+  // (each starts with a digit or holds a character no identifier has)
+  const v = () => `9${value()}`;
+  const cases = [
+    (x) => `--- FAIL: ${x} (0.00s)`,
+    (x) => `test tests::${x} ... FAILED`,
+    (x) => `FAILED tests/t.py::${x} - assert 1 == 2`,
+    (x) => `FAILED tests/t.py::test_a+${x} - assert 1 == 2`,
+  ];
+  for (const make of cases) {
+    const x = v();
+    const out = run([make(x), '##[error]Process completed with exit code 1.']);
+    assert.ok(!out.lines.some((l) => l.text.includes(x)), `${make('<v>')}: ${JSON.stringify(out.lines)}`);
+  }
+});
+
+test('a name whose runner\'s stop character comes first keeps nothing: go\'s --- FAIL: /<value>', () => {
+  const x = value();
+  const out = run([`--- FAIL: /${x} (0.00s)`, '##[error]Process completed with exit code 1.']);
+  assert.ok(!out.lines.some((l) => l.text.includes(x)), JSON.stringify(out.lines));
+});
