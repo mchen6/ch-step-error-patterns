@@ -66,7 +66,9 @@ test('signTextOf: the plain cuts, exactly -- the JSON to 200 after its start, th
 
 test('signTextOf: NFC, and a character outside the BMP never split at either cut', () => {
   assert.strictEqual(signTextOf(`Error: cafe${ch(0x301)} broke`), `Error: caf${ch(0xe9)} broke`);
-  const atLineCut = signTextOf(`${'a'.repeat(497)}${EMOJI}tail`);
+  // (the pair at 498-499, the cut's last kept unit at 498: it straddles)
+  const atLineCut = signTextOf(`${'a'.repeat(498)}${EMOJI}tail`);
+  assert.strictEqual(atLineCut, `${'a'.repeat(498)}${ELLIPSIS}`);
   assert.ok(atLineCut.length <= 500 && atLineCut.endsWith(ELLIPSIS) && !/[\ud800-\udbff]$/.test(atLineCut.slice(0, -1)), JSON.stringify(atLineCut.slice(-4)));
   const json = `Error: x {"a":"${'b'.repeat(193)}${EMOJI}zz"}`;
   const at = json.indexOf('{"');
