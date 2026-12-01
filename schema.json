@@ -126,24 +126,26 @@
                   "const": true
                 },
                 "source": {
-                  "title": "where this line came from, for a pack that signs the text it handed in: the step's position and the line's index in the input, and whether it was read as a logger's record (a position only, never text or a length)",
+                  "title": "where this line came from, for a pack that signs the text it handed in: the step's position in the input (the line is at index in it), and, for a logger's record, the field its message was read from (a position only, never text or a length)",
                   "type": "object",
                   "properties": {
                     "step": {
                       "type": "integer",
                       "minimum": 0
                     },
-                    "line": {
-                      "type": "integer",
-                      "minimum": 0
-                    },
                     "record": {
-                      "const": true
+                      "enum": [
+                        "e",
+                        "e.message",
+                        "err",
+                        "err.message",
+                        "msg",
+                        "message"
+                      ]
                     }
                   },
                   "required": [
-                    "step",
-                    "line"
+                    "step"
                   ],
                   "additionalProperties": false
                 }
