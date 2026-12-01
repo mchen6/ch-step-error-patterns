@@ -124,13 +124,38 @@
                 "failedTest": {
                   "title": "a line shaped like a test runner's naming a failed test (pytest's FAILED line or section header, go's --- FAIL:, unittest's FAIL:, cargo's ... FAILED, node --test's ✖, Jest's ●, TAP's not ok), one per test: log text, which the log's author writes, never a verdict",
                   "const": true
+                },
+                "source": {
+                  "title": "where this line came from, for a pack that signs the text it handed in: the step's position in the input (the line is at index in it), and, for a logger's record, the field its message was read from (a position only, never text or a length)",
+                  "type": "object",
+                  "properties": {
+                    "step": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "record": {
+                      "enum": [
+                        "e",
+                        "e.message",
+                        "err",
+                        "err.message",
+                        "msg",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "step"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "required": [
                 "step",
                 "index",
                 "text",
-                "kind"
+                "kind",
+                "source"
               ],
               "additionalProperties": false
             },

@@ -45,6 +45,14 @@ message names (python's `No module named '…'`, node's and TypeScript's
 name, or an npm name in lower case. A relative path there is screened like
 any text.
 
+Each kept line also says where it came from (`source`): the step's position,
+the line's index in the input, and whether it was read as a logger's record.
+That is a position only, never text. A pack that holds what it handed in signs
+that line's text, unscreened, with a key of its own (so a signature can't be
+used to test a guess), and two failures that differ only in a withheld value
+still sign apart. The answer itself carries only screened text, and a
+position tells nothing about what was withheld, not even its length.
+
 Words in most scripts (including Chinese, Japanese, Korean, Cyrillic, Arabic
 and the Indic scripts) read as words, and common symbols (a test runner's `●`,
 `✕`, an arrow) as symbols; words in a script the screen doesn't know are
