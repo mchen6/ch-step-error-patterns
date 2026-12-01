@@ -601,3 +601,22 @@ test('a readable step name is unchanged, a named step\'s and a run step\'s alike
     assert.ok(out.details.blocks.every((b) => b.step === name));
   }
 });
+
+// (a value split into short quoted pieces, as screenBlock judges a line; and a withheld mark the name's bound
+// would split, kept whole -- the medium on the step names)
+test('a step\'s name split into short quoted pieces is screened as a line\'s would be', () => {
+  const v = value();
+  const pieces = [v.slice(0, 4), v.slice(4, 8), v.slice(8, 12), v.slice(12, 16)];
+  const name = `Run deploy --key ${pieces.map((p) => `"${p}"`).join(' ')}`;
+  const out = extractErrors([{name, lines: MOCHA_ASSERT}], 40, [{name, conclusion: 'failure'}]);
+  const lineScreen = require('../lib/values').screenBlock([name.slice(4)])[0];
+  assert.ok(!pieces.some((p) => out.failingStep.includes(p)), out.failingStep);
+  assert.strictEqual(out.failingStep, `Run ${lineScreen}`);
+});
+
+test('a long step name cut at its bound keeps a withheld mark whole', () => {
+  const name = `Run echo ${'word '.repeat(37)}${value()}`;
+  const out = extractErrors([{name, lines: MOCHA_ASSERT}], 40, [{name, conclusion: 'failure'}]);
+  assert.ok(out.failingStep.length <= 200, String(out.failingStep.length));
+  assert.ok(out.failingStep.endsWith(`${WITHHELD}…`), out.failingStep.slice(-30));
+});
