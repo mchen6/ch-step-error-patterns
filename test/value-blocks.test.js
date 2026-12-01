@@ -55,12 +55,12 @@ test('`lines` are the same whatever the values are: nothing here can move a sign
   const other = lines.map((l) => l.replace('beta-actual', 'gamma-other'));
   assert.notDeepStrictEqual(valuesOf(run(lines)), valuesOf(run(other)));
   assert.deepStrictEqual(run(lines).lines, run(other).lines);
-  for (const shape of Object.values(SHAPES)) assert.deepStrictEqual(Object.keys(run(shape)).filter((k) => k !== 'details'), ['failingStep', 'lines', 'truncated', 'rules']);
+  for (const shape of Object.values(SHAPES)) assert.deepStrictEqual(Object.keys(run(shape)).filter((k) => k !== 'details'), ['failingStep', 'failingStepSource', 'lines', 'truncated', 'rules']);
 });
 
 test('a log with no failed assertion has no details', () => {
   assert.ok(!('details' in run(['npm error code ELIFECYCLE', 'something else'])));
-  assert.deepStrictEqual(extractErrors([], 40), {failingStep: null, lines: [], truncated: false, rules: 8});
+  assert.deepStrictEqual(extractErrors([], 40), {failingStep: null, failingStepSource: null, lines: [], truncated: false, rules: 9});
 });
 
 test('the block ends at the next test: a passing line, another failure, a frame', () => {

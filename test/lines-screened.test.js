@@ -83,9 +83,9 @@ test('readable lines are unchanged: words, paths with line numbers, a test name,
 
 // (the failure signature is made from these lines: a cache keyed on the rules
 // is rebuilt)
-test('the rules name this version: 8', () => {
-  assert.strictEqual(RULES, 8);
-  assert.strictEqual(run(['Error: boom']).rules, 8);
+test('the rules name this version: 9', () => {
+  assert.strictEqual(RULES, 9);
+  assert.strictEqual(run(['Error: boom']).rules, 9);
 });
 
 // (business's choice, 11-28, for lines and details alike: words in any script
@@ -574,4 +574,63 @@ test('a module name whole: at most 64 characters and four digits, and at most tw
   // (real names keep: none of their parts unread, or one)
   for (const name of ['pymysql', 'sqlalchemy', 'google.protobuf', 'h5py']) assert.ok(keptLine(py(name)), name);
   for (const name of ['kafkajs', '@grpc/grpc-js', 'es-abstract', 'lodash/fp']) assert.ok(keptLine(npm(name)), name);
+});
+
+// A step's name is the workflow's text -- for a run step, "Run <its command>" -- written by whoever wrote the
+// workflow, so a value in a command (one GitHub doesn't mask: not a registered secret) is screened as a line's
+// is, everywhere a step is named: failingStep, each line's step, details' step. A run step keeps its own label,
+// "Run ", and the three name a step alike.
+const MOCHA_ASSERT = ['  1) suite', '       compares:', '     AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:', '+ actual - expected', '', "+ 'beta-actual'", "- 'alpha-expected'", '', '      at Context.<anonymous> (test/a.js:15:12)'];
+test('a step\'s name passes the same screen as its lines: failingStep, each line\'s step and details\' step; a run step keeps "Run "', () => {
+  const v = value();
+  const name = `Run curl -s -H "X-Upload: ${v}" https://ci.invalid/upload`;
+  const steps = [{name: 'Set up job', lines: ['Runner image ready']}, {name, lines: MOCHA_ASSERT}];
+  const out = extractErrors(steps, 40, [{name: 'Set up job', conclusion: 'success'}, {name, conclusion: 'failure'}]);
+  assert.ok(!JSON.stringify(out).includes(v), JSON.stringify(out));
+  assert.ok(out.failingStep.startsWith('Run curl -s -H'), out.failingStep);
+  assert.ok(out.failingStep.includes(WITHHELD), out.failingStep);
+  assert.ok(out.lines.length > 0 && out.lines.every((l) => l.step === out.failingStep), JSON.stringify(out.lines.map((l) => l.step)));
+  assert.ok(out.details != null && out.details.blocks.length > 0 && out.details.blocks.every((b) => b.step === out.failingStep), JSON.stringify(out.details));
+});
+
+test('a readable step name is unchanged, a named step\'s and a run step\'s alike', () => {
+  for (const name of ['Run npm test', 'Install dependencies', 'Run pytest -q tests/unit']) {
+    const out = extractErrors([{name, lines: MOCHA_ASSERT}], 40, [{name, conclusion: 'failure'}]);
+    assert.strictEqual(out.failingStep, name);
+    assert.ok(out.lines.every((l) => l.step === name));
+    assert.ok(out.details.blocks.every((b) => b.step === name));
+  }
+});
+
+// (a value split into short quoted pieces, as screenBlock judges a line; and a withheld mark the name's bound
+// would split, kept whole -- the medium on the step names)
+test('a step\'s name split into short quoted pieces is screened as a line\'s would be', () => {
+  const v = value();
+  const pieces = [v.slice(0, 4), v.slice(4, 8), v.slice(8, 12), v.slice(12, 16)];
+  const name = `Run deploy --key ${pieces.map((p) => `"${p}"`).join(' ')}`;
+  const out = extractErrors([{name, lines: MOCHA_ASSERT}], 40, [{name, conclusion: 'failure'}]);
+  const lineScreen = require('../lib/values').screenBlock([name.slice(4)])[0];
+  assert.ok(!pieces.some((p) => out.failingStep.includes(p)), out.failingStep);
+  assert.strictEqual(out.failingStep, `Run ${lineScreen}`);
+});
+
+test('a long step name cut at its bound keeps a withheld mark whole', () => {
+  const name = `Run echo ${'word '.repeat(37)}${value()}`;
+  const out = extractErrors([{name, lines: MOCHA_ASSERT}], 40, [{name, conclusion: 'failure'}]);
+  assert.ok(out.failingStep.length <= 200, String(out.failingStep.length));
+  assert.ok(out.failingStep.endsWith(`${WITHHELD}…`), out.failingStep.slice(-30));
+});
+
+// (where failingStep came from, a position only, as a line's source gives its step's: a pack that holds the
+// names it handed in signs its own, so two names that differ only in a withheld value still sign apart)
+test('failingStepSource gives failingStep\'s position, a position only; null with it', () => {
+  const v = value();
+  const name = `Run deploy ${v}`;
+  const steps = [{name: 'Set up job', lines: ['ok']}, {name, lines: MOCHA_ASSERT}];
+  const out = extractErrors(steps, 40, [{name: 'Set up job', conclusion: 'success'}, {name, conclusion: 'failure'}]);
+  assert.deepStrictEqual(out.failingStepSource, {step: 1});
+  assert.ok(!JSON.stringify(out).includes(v));
+  assert.ok(out.lines.every((l) => l.source.step === out.failingStepSource.step));
+  const none = extractErrors([{name: 'Run t', lines: ['all good']}], 40, [{name: 'Run t', conclusion: 'success'}]);
+  assert.deepStrictEqual([none.failingStep, none.failingStepSource], [null, null]);
 });
