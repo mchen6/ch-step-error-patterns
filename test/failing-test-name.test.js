@@ -282,3 +282,27 @@ test('another tool\'s bullet is no failed test and no error: systemctl\'s status
   out = extractErrors(step(['FAIL: test_x (tests.T)', '● a bullet', '--- FAIL: TestY (0.01s)', '● another', '##[error]Process completed with exit code 1.']), 40);
   assert.ok(!marked(out).some((t) => t.includes('●')), JSON.stringify(marked(out)));
 });
+
+test('a FAIL line is Jest\'s only when it names a JavaScript or TypeScript file: go\'s package line, nextest\'s, a shell check\'s are not', () => {
+  for (const fail of ['FAIL\tgithub.com/acme/x\t0.012s', 'FAIL\tgithub.com/acme/x [build failed]', 'FAIL [   0.004s] crate::test', 'FAIL check 3']) {
+    const out = extractErrors(step([fail, '● web.service - the web', '##[error]Process completed with exit code 1.']), 40);
+    assert.ok(!marked(out).some((t) => t.includes('●')), `${fail}: ${JSON.stringify(marked(out))}`);
+    assert.ok(!out.lines.some((l) => l.text.startsWith('● web.service') && l.kind !== 'tail'), `${fail}: no error`);
+  }
+  // (Jest's, with a project name before its file)
+  const out = extractErrors(step([' FAIL  web  src/a.test.tsx', '  ● suite › breaks', '##[error]Process completed with exit code 1.']), 40);
+  assert.deepStrictEqual(marked(out), ['  ● suite › breaks']);
+});
+
+test('Jest\'s own top-level errors, printed before any file, are errors (no failed test)', () => {
+  const lines = ['● Multiple configurations found:', '    * /repo/jest.config.js', '    * `jest` key in /repo/package.json', ...Array.from({length: 20}, (_, i) => `filler ${i}`), '##[error]Process completed with exit code 1.'];
+  const out = extractErrors(step(lines), 40);
+  assert.ok(out.lines.some((l) => l.text === '● Multiple configurations found:' && l.kind === 'error'), JSON.stringify(out.lines.map((l) => [l.text, l.kind])));
+  assert.deepStrictEqual(marked(out), []);
+});
+
+test('under a parallel runner\'s tags, Jest\'s FAIL line is its own tag\'s: another task\'s bullet is not Jest\'s', () => {
+  const out = extractErrors(step(['web:test: FAIL src/a.test.ts', 'deploy:run: ● api.service - api', 'web:test: ● suite › breaks', '##[error]Process completed with exit code 1.']), 40);
+  assert.deepStrictEqual(marked(out), ['web:test: ● suite › breaks']);
+  assert.ok(!out.lines.some((l) => l.text.includes('api.service') && l.kind !== 'tail'), 'no error');
+});
