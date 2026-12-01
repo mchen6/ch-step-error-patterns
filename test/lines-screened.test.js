@@ -464,3 +464,38 @@ test('a name whose runner\'s stop character comes first keeps nothing: go\'s ---
   const out = run([`--- FAIL: /${x} (0.00s)`, '##[error]Process completed with exit code 1.']);
   assert.ok(!out.lines.some((l) => l.text.includes(x)), JSON.stringify(out.lines));
 });
+
+// A name the failure turns on is kept, so two different failures never sign
+// alike and the answer can say which: an errno or signal name, and the
+// module a known message names, held to its ecosystem's identifier shape
+test('an errno or signal name reads as a name: ETXTBSY, EBADMSG, SIGXCPU, SIGXFSZ', () => {
+  const lines = ['npm error code ETXTBSY', 'npm error code EBADMSG', 'Killed by signal SIGXCPU', 'process exited with SIGXFSZ'];
+  const out = run([...lines, '##[error]Process completed with exit code 1.']);
+  for (const l of lines) assert.ok(out.lines.some((x) => x.text === l), `${l}: ${JSON.stringify(out.lines)}`);
+});
+
+test('the module a known message names is kept, in its ecosystem\'s shape: python, node, TypeScript\'s TS2307', () => {
+  const lines = [
+    "ModuleNotFoundError: No module named 'pymysql'",
+    "ModuleNotFoundError: No module named 'google.protobuf'",
+    "Error: Cannot find module 'kafkajs'",
+    "Error: Cannot find module '@grpc/grpc-js'",
+    "Error: Cannot find module 'lodash/fp'",
+    "src/a.ts(3,20): error TS2307: Cannot find module 'graphql' or its corresponding type declarations.",
+  ];
+  const out = run([...lines, '##[error]Process completed with exit code 1.']);
+  for (const l of lines) assert.ok(out.lines.some((x) => x.text === l), `${l}: ${JSON.stringify(out.lines)}`);
+});
+
+test('a value in a known message\'s name position, out of its ecosystem\'s shape, is still withheld', () => {
+  const v = value();
+  const cases = [
+    (x) => `ModuleNotFoundError: No module named '9${x}'`,
+    (x) => `Error: Cannot find module '${x}'`,
+    (x) => `Error: Cannot find module './${x}'`,
+  ];
+  for (const make of cases) {
+    const out = run([make(v), '##[error]Process completed with exit code 1.']);
+    assert.ok(!out.lines.some((l) => l.text.includes(v)), `${make('<v>')}: ${JSON.stringify(out.lines)}`);
+  }
+});
