@@ -500,7 +500,7 @@ test('a value in a known message\'s name position, out of its ecosystem\'s shape
   }
 });
 
-test('a value in a module name\'s own shape is still withheld: each segment must read as a name (a letter first, at most two digits)', () => {
+test('a value in a module name\'s own shape is still withheld: each part must read as a name (a letter first, at most 20 characters, two digits, two case changes)', () => {
   const v = value();
   const lower = v.toLowerCase();
   const cases = [
@@ -519,8 +519,8 @@ test('a value in a module name\'s own shape is still withheld: each segment must
     assert.ok(!out.lines.some((l) => l.text.includes(x)), x);
   }
   // (and a name that reads as one is still kept)
-  for (const name of ['oauth2', 'grpc-js', 'es-abstract', 'v8', 'h5py']) {
-    const line = `Error: Cannot find module '${name}'`;
-    assert.ok(run([line, '##[error]Process completed with exit code 1.']).lines.some((l) => l.text === line), name);
+  for (const line of [...['oauth2', 'grpc-js', 'es-abstract', 'v8'].map((x) => `Error: Cannot find module '${x}'`),
+    ...['h5py', 'PyQt5', 'google.protobuf'].map((x) => `ModuleNotFoundError: No module named '${x}'`)]) {
+    assert.ok(run([line, '##[error]Process completed with exit code 1.']).lines.some((l) => l.text === line), line);
   }
 });
