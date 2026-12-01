@@ -33,10 +33,12 @@ a whole line, `<value line withheld>`. The same screen covers `lines`: each
 step's kept lines are judged in runs of neighbouring lines, in log order,
 before any cut, and a value withheld there reaches the failure signature as
 `<withheld>` (`rules` 7, so a cache keyed on the rules is rebuilt). A failed
-test's own name, as its runner prints it (go's `--- FAIL:`, pytest's
-`FAILED`/`ERROR`, cargo's `test … FAILED`, node's `✖`), is a name, not a
-value, and this screen keeps it (the redactor still runs on it, as on every
-line); its parameters (`[...]`, or a go subtest after `/`) are screened.
+test's own name, where its runner prints it as an identifier (go's
+`--- FAIL: TestName`, pytest's `FAILED path.py::test_name`, cargo's
+`test module::name … FAILED`), is a name, not a value, and this screen keeps
+it (the redactor still runs on it, as on every line); its parameters
+(`[...]`, or a go subtest after `/`) are screened. A node --test title is free
+text, screened like any line.
 
 Words in most scripts (including Chinese, Japanese, Korean, Cyrillic, Arabic
 and the Indic scripts) read as words, and common symbols (a test runner's `●`,

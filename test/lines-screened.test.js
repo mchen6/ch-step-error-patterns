@@ -396,24 +396,22 @@ test('node --test\'s suite mark (U+25B6) reads', () => {
 // (the Fable high on the draft, 4) a failed test's own name, as its runner
 // prints it, is a name: kept, so two such tests never share a signature;
 // its parameters are screened
-test('a failed test\'s identifier-style name is kept, per runner; its parameters screened', () => {
+test('a failed test\'s identifier-style name is kept, per runner (go, cargo, pytest); its parameters screened', () => {
   const id = () => `Test${crypto.randomBytes(6).toString('base64url').replace(/[-_]/g, 'Q')}9`;
   const go = id();
   const py = `test_${crypto.randomBytes(5).toString('hex')}x`;
   const cargo = `parse::tests::k${crypto.randomBytes(5).toString('hex')}`;
-  const node = id();
   const secret = crypto.randomBytes(16).toString('hex');
   const lines = [
     `--- FAIL: ${go} (0.00s)`,
     `--- FAIL: ${go}/case_${secret} (0.00s)`,
     `FAILED tests/test_a.py::${py}[${secret}] - assert 1 == 2`,
     `test ${cargo} ... FAILED`,
-    `\u2716 ${node} (5.879055ms)`,
     '##[error]Process completed with exit code 1.'
   ];
   const out = run(lines);
   const texts = out.lines.map((l) => l.text);
-  for (const name of [`--- FAIL: ${go} (0.00s)`, `test ${cargo} ... FAILED`, `\u2716 ${node} (5.879055ms)`]) assert.ok(texts.includes(name), `${name}\n${texts.join('\n')}`);
+  for (const name of [`--- FAIL: ${go} (0.00s)`, `test ${cargo} ... FAILED`]) assert.ok(texts.includes(name), `${name}\n${texts.join('\n')}`);
   assert.ok(texts.some((t) => t.startsWith(`FAILED tests/test_a.py::${py}`)), texts.join('\n'));
   assert.ok(!texts.some((t) => t.includes(secret)), `the parameters screened: ${texts.join('\n')}`);
 });
