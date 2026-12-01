@@ -499,3 +499,28 @@ test('a value in a known message\'s name position, out of its ecosystem\'s shape
     assert.ok(!out.lines.some((l) => l.text.includes(v)), `${make('<v>')}: ${JSON.stringify(out.lines)}`);
   }
 });
+
+test('a value in a module name\'s own shape is still withheld: each segment must read as a name (a letter first, at most two digits)', () => {
+  const v = value();
+  const lower = v.toLowerCase();
+  const cases = [
+    (x) => `ModuleNotFoundError: No module named '${x}'`,
+    (x) => `ModuleNotFoundError: No module named 'pkg.${x}'`,
+    (x) => `Error: Cannot find module '${x.toLowerCase()}'`,
+    (x) => `Error: Cannot find module '@scope/${x.toLowerCase()}'`,
+    (x) => `Error: Cannot find module 'lodash/../../${x.toLowerCase()}'`,
+  ];
+  for (const make of cases) {
+    const out = run([make(v), '##[error]Process completed with exit code 1.']);
+    assert.ok(!out.lines.some((l) => l.text.includes(v) || l.text.includes(lower)), `${make('<v>')}: ${JSON.stringify(out.lines)}`);
+  }
+  for (const x of ['3f9a1c7e2b8d4f6a0e5c9b1d7a3f8e2c4b6d0a9f', 'f47ac10b-58cc-4372-a567-0e02b2c3d479']) {
+    const out = run([`Error: Cannot find module '${x}'`, '##[error]Process completed with exit code 1.']);
+    assert.ok(!out.lines.some((l) => l.text.includes(x)), x);
+  }
+  // (and a name that reads as one is still kept)
+  for (const name of ['oauth2', 'grpc-js', 'es-abstract', 'v8', 'h5py']) {
+    const line = `Error: Cannot find module '${name}'`;
+    assert.ok(run([line, '##[error]Process completed with exit code 1.']).lines.some((l) => l.text === line), name);
+  }
+});
