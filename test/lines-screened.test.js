@@ -524,3 +524,44 @@ test('a value in a module name\'s own shape is still withheld: each part must re
     assert.ok(run([line, '##[error]Process completed with exit code 1.']).lines.some((l) => l.text === line), line);
   }
 });
+
+// (the privacy review of the PR) each bound, at its edge: kept on one side,
+// withheld on the other -- and a withheld one is still shown, as <withheld>
+const keptLine = (line) => run([line, '##[error]Process completed with exit code 1.']).lines.some((l) => l.text === line);
+const withheldName = (line, name) => {
+  const lines = run([line, '##[error]Process completed with exit code 1.']).lines;
+  return !lines.some((l) => l.text.includes(name)) && lines.some((l) => l.text.includes('<withheld>'));
+};
+const npm = (name) => `Error: Cannot find module '${name}'`;
+const py = (name) => `ModuleNotFoundError: No module named '${name}'`;
+test('a module name\'s part: at most 20 characters, two digits, two changes from lower to upper case (a digit between never hides one), a letter first', () => {
+  assert.ok(keptLine(npm('kqzxvbmwplrtzqndhwjm')), '20');
+  assert.ok(withheldName(npm('kqzxvbmwplrtzqndhwjmx'), 'kqzxvbmwplrtzqndhwjmx'), '21');
+  assert.ok(keptLine(npm('kq1zx2vbm')), 'two digits');
+  assert.ok(withheldName(npm('kq1zx2vb3m'), 'kq1zx2vb3m'), 'three digits');
+  assert.ok(keptLine(py('kqZxvBmw')), 'two changes');
+  assert.ok(withheldName(py('kqZxvBmWp'), 'kqZxvBmWp'), 'three changes');
+  assert.ok(withheldName(py('a1Bc1DeF'), 'a1Bc1DeF'), 'three changes, digits between');
+  assert.ok(withheldName(npm('9kqzxvbm'), '9kqzxvbm'), 'a digit first');
+  assert.ok(withheldName(npm('lodash/../kqzxvbmw'), 'kqzxvbmw'), 'a path through ..');
+  assert.ok(withheldName('npm error code ETXTBSYX', 'ETXTBSYX'), 'not an errno name');
+  assert.ok(withheldName('npm error code EKQZXVBMW', 'EKQZXVBMW'), 'an E-word is not an errno name');
+});
+
+test('a module name whole: at most 64 characters, and at most two parts that don\'t read as words', () => {
+  const at64 = `google.extract.extract${'.es'.repeat(14)}`;
+  const at65 = `google.extract.protobuf${'.es'.repeat(14)}`;
+  assert.strictEqual(at64.length, 64);
+  assert.strictEqual(at65.length, 65);
+  assert.ok(keptLine(py(at64)), '64');
+  assert.ok(withheldName(py(at65), at65), '65');
+  assert.ok(keptLine(py('pkg.kqzxvbmw.kafkajs')), 'two parts that don\'t read');
+  assert.ok(withheldName(py('kqzxvbmw.kafkajs.pymysql'), 'kqzxvbmw.kafkajs.pymysql'), 'three');
+  for (const name of ['ab1cd.ef2ab.cd3ef.ab4cd.ef5ab.cd6ef.ab7cd.ef8ab', 'abcde.fghij.klmno.pqrst.uvwxy', Array.from({length: 60}, () => 'ab').join('.')]) {
+    assert.ok(withheldName(py(name), name), name.slice(0, 30));
+  }
+  for (const name of ['abcde-fghij-klmno-pqrst-uvwxy']) assert.ok(withheldName(npm(name), name), name);
+  // (real names keep: none of their parts unread, or one)
+  for (const name of ['pymysql', 'sqlalchemy', 'google.protobuf', 'h5py']) assert.ok(keptLine(py(name)), name);
+  for (const name of ['kafkajs', '@grpc/grpc-js', 'es-abstract', 'lodash/fp']) assert.ok(keptLine(npm(name)), name);
+});
