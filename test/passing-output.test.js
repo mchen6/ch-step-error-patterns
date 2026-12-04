@@ -1,0 +1,128 @@
+'use strict';
+// A passing test's own output is not an error of the run (rules 10): under
+// mocha's spec reporter a test's output comes before its mark, so a matched
+// line strictly between two passing marks (✔, ✓) of one runner is a passing
+// test's, printed on purpose by a suite testing its own error handling. In a
+// step where mocha ran (its "N passing (…)" count) and a test failed, such
+// lines are counted (passingOutput), not kept: they spent the budget the
+// failure needs. A line before or after a failure's mark (a failing hook's
+// too), before a run's first mark or after its counts is kept. The shape is a
+// dogfood run's (countinghouse run 46288399178, job 141426350129, trimmed to
+// the lines matched and the marks around them; its runner's hostname replaced).
+const test = require('node:test');
+const assert = require('node:assert');
+const {extractErrors, RULES} = require('../lib/patterns');
+const dogfood = require('./fixtures/steps-mocha-noise.json');
+
+const texts = (out) => out.lines.map((l) => l.text.trim());
+const EXIT = '##[error]Process completed with exit code 1.';
+// a mocha run: its tree, its counts and its numbered failures, then the exit line
+const step = (lines) => [{name: 'Run npm test', lines: [...lines, EXIT]}];
+const counts = (passing, failing) => ['', `  ${passing} passing (20ms)`, ...(failing > 0 ? [`  ${failing} failing`] : []), ''];
+const failureBlock = (n, title, error) => [`  ${n}) widgets`, `       ${title}:`, `     ${error}`, '      at Context.<anonymous> (test/w.test.js:10:5)', ''];
+
+test('these rules are version 10: a signature made under an earlier one is read again', () => {
+  assert.strictEqual(RULES, 10);
+});
+
+test('the dogfood run: the errors passing tests logged are counted, not kept; the failure and the exit line are', () => {
+  const out = extractErrors(dogfood.steps, 40);
+  const kept = texts(out);
+  for (const noise of ['the client left', 'boom', 'metering is down', 'the hub refused', 'm2 failed']) {
+    assert.ok(!kept.includes(noise), `${noise}: ${JSON.stringify(kept)}`);
+  }
+  assert.ok(kept.includes('1) validation 39: a bare DEVICE_INVOKE_EXCEPTION says why'), JSON.stringify(kept));
+  assert.ok(kept.some((t) => t.startsWith('AssertionError [ERR_ASSERTION]')), JSON.stringify(kept));
+  assert.strictEqual(kept[kept.length - 1], EXIT);
+  assert.strictEqual(out.truncated, false);
+  // (nothing left out silently: the count of the lines not kept)
+  assert.ok(Number.isInteger(out.passingOutput) && out.passingOutput >= 30, String(out.passingOutput));
+});
+
+test('only between two passing marks: before the first, around a failure, a failing hook, and after the counts, kept', () => {
+  const out = extractErrors(step([
+    '  widgets',
+    '    Error: before any test ran',
+    '    ✔ first',
+    '    Error: a passing test logs this',
+    '    ✔ second',
+    '    Error: the failing test logs this',
+    '    1) third',
+    '    Error: the failed test, late',
+    '    ✔ fourth',
+    '    Error: the hook logs this',
+    '    2) "before each" hook for "fifth"',
+    '    Error: after the hook failed',
+    '    ✔ sixth',
+    '    Error: another passing test logs this',
+    '    ✔ seventh',
+    ...counts(4, 2),
+    ...failureBlock(1, 'third', 'AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:'),
+    ...failureBlock(2, '"before each" hook for "fifth"', 'Error: the hook failed'),
+  ]), 40);
+  const kept = texts(out);
+  for (const t of ['Error: a passing test logs this', 'Error: another passing test logs this']) assert.ok(!kept.includes(t), t);
+  for (const t of ['Error: before any test ran', 'Error: the failing test logs this', 'Error: the failed test, late',
+    'Error: the hook logs this', 'Error: after the hook failed', 'Error: the hook failed']) {
+    assert.ok(kept.includes(t), `${t}: ${JSON.stringify(kept)}`);
+  }
+  assert.strictEqual(out.passingOutput, 2);
+});
+
+test('a passing test\'s stack frames go with its error', () => {
+  const out = extractErrors(step([
+    '    ✔ first',
+    '    Error: a passing test logs this',
+    '        at handler (lib/h.js:3:9)',
+    '        at run (lib/r.js:8:2)',
+    '    ✔ second',
+    '    1) third',
+    ...counts(2, 1),
+    ...failureBlock(1, 'third', 'Error: third failed'),
+  ]), 40);
+  assert.ok(!texts(out).some((t) => t.includes('lib/h.js') || t.includes('a passing test logs')), JSON.stringify(texts(out)));
+  assert.strictEqual(out.passingOutput, 3);
+});
+
+test('where no test failed, or mocha did not run, nothing is left out', () => {
+  const noisy = ['    ✔ first', '    Error: a passing test logs this', '    ✔ second'];
+  // (every test passed: the step failed for something else)
+  const passed = extractErrors(step([...noisy, ...counts(2, 0), 'Error: lint found 3 problems']), 40);
+  assert.ok(texts(passed).includes('Error: a passing test logs this'));
+  assert.strictEqual(passed.passingOutput, undefined);
+  // (no mocha counts: another runner's ✓, whose output may not be its test's)
+  const other = extractErrors(step([...noisy, '    1) third', 'Error: third failed', 'Tests: 1 failed, 2 passed, 3 total']), 40);
+  assert.ok(texts(other).includes('Error: a passing test logs this'));
+  assert.strictEqual(other.passingOutput, undefined);
+});
+
+test('a run\'s counts end its marks: the next run\'s start is no passing test\'s output', () => {
+  const out = extractErrors(step([
+    '    ✔ first of run one',
+    ...counts(1, 0),
+    'Error: the next run\'s server could not bind its port',
+    '    ✔ first of run two',
+    '    Error: a passing test logs this',
+    '    ✔ second of run two',
+    '    1) third of run two',
+    ...counts(2, 1),
+    ...failureBlock(1, 'third of run two', 'Error: third failed'),
+  ]), 40);
+  assert.ok(texts(out).includes('Error: the next run\'s server could not bind its port'), JSON.stringify(texts(out)));
+  assert.strictEqual(out.passingOutput, 1);
+});
+
+test('one runner\'s marks never place another\'s line: parallel runs keep their own', () => {
+  const out = extractErrors(step([
+    '[a.test.js]     ✔ first',
+    '[b.test.js] Error: b is failing here',
+    '[a.test.js] Error: a passing test logs this',
+    '[a.test.js]     ✔ second',
+    '[b.test.js]     1) third',
+    ...counts(2, 1),
+    ...failureBlock(1, 'third', 'Error: third failed'),
+  ]), 40);
+  assert.ok(texts(out).includes('[b.test.js] Error: b is failing here'), JSON.stringify(texts(out)));
+  assert.ok(!texts(out).includes('[a.test.js] Error: a passing test logs this'), JSON.stringify(texts(out)));
+  assert.strictEqual(out.passingOutput, 1);
+});

@@ -9,6 +9,27 @@ Part of the countinghouse client packs. Each package has its own repository. The
 [ch-packs](https://github.com/mchen6/ch-packs) (public); the end-to-end acceptance test, which installs every package and calls the
 tool, runs in [ch-local](https://github.com/mchen6/ch-local)'s CI.
 
+## A passing test's own output
+
+In a step where mocha ran (its `N passing (…)` count) and a test failed, a
+matched line between two passing tests' marks (`✔`, `✓`) of one runner is
+treated as a passing test's own output. Mocha prints a test's output before
+its mark, and a suite that tests its own error handling prints errors on
+purpose. Such lines are not kept; `passingOutput` says how many were left out,
+apart from `truncated`.
+
+These lines are kept as before:
+- a line next to a failure's mark, a failing hook's included;
+- a line before a run's first mark, or after its counts;
+- every line in a step where no test failed, or where mocha did not run.
+
+A known limit: other runners' passing marks (node --test's `✔`, Jest's `✓`)
+are not read this way, because where those runners print a test's output
+relative to its mark is not established. A passing test's errors there are
+still kept.
+
+This is rules version 10, so a cache keyed on the rules is rebuilt once.
+
 ## A failed assertion's values
 
 `details` holds the expected and actual values it finds for a failed assertion
@@ -41,8 +62,8 @@ it (the redactor still runs on it, as on every line); its parameters
 text, screened like any line. A step's name, as the workflow gives it (a run
 step's is `Run <its command>`), is screened like a line too, wherever the
 answer names it (`failingStep`, each line's `step`, `details`); a run step
-keeps its `Run` label. This is rules version 9, so a cache keyed on the rules
-is rebuilt once. An operating system's error and signal names
+keeps its `Run` label. That came with rules version 9 (a cache keyed on the
+rules is rebuilt once whenever the version changes). An operating system's error and signal names
 (`ENOENT`, `ETXTBSY`, `SIGXCPU`) read as names, and so does the module a known
 message names (python's `No module named '…'`, node's and TypeScript's
 `Cannot find module '…'`), when it has its ecosystem's shape (a python dotted
