@@ -160,13 +160,34 @@ test('a path under a home folder in another script keeps its readable parts: the
 });
 
 
+// (the draws from here on are seeded, so a run can be repeated: the seed is
+// fixed, named in every failing assertion's message, and can be set with
+// CH_PATTERNS_TEST_SEED. Each test draws from a stream of its own, made of the
+// seed and its name, so a test run alone draws what it draws in the file. A
+// value a screen keeps by chance -- one that happens to read as words -- would
+// otherwise fail a run now and then)
+const SEED = process.env.CH_PATTERNS_TEST_SEED || 'lines-screened-1';
+let draw = null;   // (n) -> an integer below n, from the running test's stream
+const seededTest = (name, fn) => test(name, () => {
+  let count = 0;
+  draw = (n) => crypto.createHash('sha256').update(`${SEED}\0${name}\0${count++}`).digest().readUInt32BE(0) % n;
+  try {
+    fn();
+  } catch (e) {
+    if (e != null && typeof(e.message) === 'string') e.message += ` (seed ${SEED})`;
+    throw e;
+  } finally {
+    draw = null;
+  }
+});
+
 // (business's hardening, 11-28: what reads outside ASCII is bounded, as an
-// ASCII run is; every value drawn at run time from its block of code points)
-const from = (lo, hi, n) => Array.from({length: n}, () => String.fromCodePoint(lo + (crypto.randomBytes(2).readUInt16BE(0) % (hi - lo + 1)))).join('');
+// ASCII run is; every value drawn from its block of code points)
+const from = (lo, hi, n) => Array.from({length: n}, () => String.fromCodePoint(lo + draw(hi - lo + 1))).join('');
 const withheld = (line, part) => { const s = screenLine(line); return !s.includes(part) && s.includes(WITHHELD); };
 const kept = (line) => screenLine(line) === line;
 
-test('(a) Latin letters outside ASCII are folded and judged as ASCII words: a random run is withheld, an accented word reads', () => {
+seededTest('(a) Latin letters outside ASCII are folded and judged as ASCII words: a random run is withheld, an accented word reads', () => {
   const ext = from(0x100, 0x17f, 26);
   assert.ok(withheld(`token: ${ext}`, ext), 'Latin Extended-A, random');
   const full = Array.from({length: 26}, () => from(0xff21, 0xff3a, 1) + from(0xff41, 0xff5a, 1)).join('').slice(0, 26);
@@ -176,7 +197,7 @@ test('(a) Latin letters outside ASCII are folded and judged as ASCII words: a ra
   assert.ok(kept('Error: \uff34\uff25\uff33\uff34 failed'), 'a fullwidth word reads');
 });
 
-test('(b) never read as symbols: Braille, emoji, marks with no letter, private use; a test runner\'s marks still read', () => {
+seededTest('(b) never read as symbols: Braille, emoji, marks with no letter, private use; a test runner\'s marks still read', () => {
   for (const [what, v] of [['Braille', from(0x2801, 0x28ff, 32)], ['emoji', from(0x1f600, 0x1f64f, 20)],
     ['marks with no letter', from(0x300, 0x36f, 6)], ['private use', from(0xe000, 0xf8ff, 8)]]) {
     const s = screenLine(`dump ${v}`);
@@ -185,13 +206,13 @@ test('(b) never read as symbols: Braille, emoji, marks with no letter, private u
   for (const mark of ['\u25cf', '\u2715', '\u2713', '\u00d7', '\u2192', '\u2714', '\u2716']) assert.ok(kept(`  ${mark} adds two numbers`), mark);
 });
 
-test('(c) an alphabetic script\'s run reads up to 24 letters; 25 is withheld', () => {
+seededTest('(c) an alphabetic script\'s run reads up to 24 letters; 25 is withheld', () => {
   assert.ok(kept(`Error: ${from(0x430, 0x44f, 24)}`), 'Cyrillic, 24');
   const long = from(0x430, 0x44f, 25);
   assert.ok(withheld(`Error: ${long}`, long), 'Cyrillic, 25');
 });
 
-test('(d) a Han, kana or Hangul run reads up to 32 characters; 33 is withheld; each split point splits it', () => {
+seededTest('(d) a Han, kana or Hangul run reads up to 32 characters; 33 is withheld; each split point splits it', () => {
   assert.ok(kept(`Error: ${from(0x4e00, 0x9fff, 32)}`), 'Han, 32');
   const han = from(0x4e00, 0x9fff, 33);
   assert.ok(withheld(`Error: ${han}`, han), 'Han, 33');
@@ -210,7 +231,7 @@ test('(d) a Han, kana or Hangul run reads up to 32 characters; 33 is withheld; e
 // (the medium on the draft: a re-cut that would split a withheld mark keeps
 // the mark whole, cutting the words before it shorter, so the line still says
 // a value was withheld)
-test('a withheld mark the bound would split is kept whole', () => {
+seededTest('a withheld mark the bound would split is kept whole', () => {
   // (letters and digits alternating, drawn at run time: a stretch the cut is
   // in always reads as a value, so the mark always lands across the bound)
   const v = Array.from({length: 20}, () => pick('abcdefghjkmnpqrstuvwxyz', 1) + pick('23456789', 1)).join('');
@@ -221,9 +242,9 @@ test('a withheld mark the bound would split is kept whole', () => {
 
 // (the second medium on the draft, its probes made tests: every value drawn
 // at run time)
-const fromSet = (chars, n) => Array.from({length: n}, () => chars[crypto.randomBytes(1)[0] % chars.length]).join('');
+const fromSet = (chars, n) => Array.from({length: n}, () => chars[draw(chars.length)]).join('');
 
-test('Latin letters NFKD cannot fold are bounded too; a word with them reads', () => {
+seededTest('Latin letters NFKD cannot fold are bounded too; a word with them reads', () => {
   const ipa = from(0x250, 0x2af, 40);
   assert.ok(withheld(`token: ${ipa}`, ipa), 'IPA, random');
   const odd = fromSet(['\u00f8', '\u00df', '\u00e6', '\u0153', '\u00f0', '\u00fe', '\u0142', '\u0111', '\u0127', '\u0131', '\u014b'], 60);
@@ -233,7 +254,7 @@ test('Latin letters NFKD cannot fold are bounded too; a word with them reads', (
   for (const w of ['Stra\u00dfe', '\u0141\u00f3d\u017a', 'K\u00f8benhavn']) assert.ok(kept(`Error: ${w} not found`), w);
 });
 
-test('a run of symbols reads up to 4 marks; regional indicators never', () => {
+seededTest('a run of symbols reads up to 4 marks; regional indicators never', () => {
   for (const [what, v] of [['box drawing', from(0x2500, 0x257f, 60)], ['hexagrams', from(0x4dc0, 0x4dff, 60)],
     ['math operators', from(0x2200, 0x22ff, 60)], ['regional indicators', from(0x1f1e6, 0x1f1ff, 6)]]) {
     assert.ok(!screenLine(`dump ${v}`).includes(v), what);
@@ -242,12 +263,12 @@ test('a run of symbols reads up to 4 marks; regional indicators never', () => {
   assert.ok(!kept('a \u2192\u2192\u2192\u2192\u2192 b'), 'five');
 });
 
-test('accents written decomposed (NFD) read as the composed ones do', () => {
+seededTest('accents written decomposed (NFD) read as the composed ones do', () => {
   const t = 'Expected: cafe\u0301 re\u0301sume\u0301';
   assert.strictEqual(screenLine(t), t.normalize('NFC'));
 });
 
-test('more scripts read: Tamil, Telugu, a Thai sentence, Arabic with a tatweel, Persian with a ZWNJ, halfwidth katakana with a voiced mark', () => {
+seededTest('more scripts read: Tamil, Telugu, a Thai sentence, Arabic with a tatweel, Persian with a ZWNJ, halfwidth katakana with a voiced mark', () => {
   for (const t of ['\u0baa\u0bbf\u0bb4\u0bc8', '\u0c24\u0c2a\u0c4d\u0c2a\u0c41',
     '\u0e01\u0e32\u0e23\u0e17\u0e14\u0e2a\u0e2d\u0e1a\u0e25\u0e49\u0e21\u0e40\u0e2b\u0e25\u0e27',
     '\u062e\u0640\u0637\u0623', '\u0645\u06cc\u200c\u0634\u0648\u062f', '\uff83\uff9e\uff70\uff80']) {
@@ -257,21 +278,21 @@ test('more scripts read: Tamil, Telugu, a Thai sentence, Arabic with a tatweel, 
   assert.strictEqual(screenLine('Error: a\u200bb'), LINE_WITHHELD);
 });
 
-test('a test runner\'s text marks read: node --test\'s summary, a warning, a timer', () => {
+seededTest('a test runner\'s text marks read: node --test\'s summary, a warning, a timer', () => {
   for (const m of ['\u2139', '\u26a0', '\u23f1']) assert.ok(kept(`${m} tests 5`), m);
 });
 
-test('a duration in microseconds reads, written with either mu', () => {
+seededTest('a duration in microseconds reads, written with either mu', () => {
   for (const t of ['took 12\u00b5s', 'took 12\u03bcs', 'took 3.5\u00b5s']) assert.ok(kept(t), t);
 });
 
-test('the bounds count letters: a 12-syllable Hangul word written decomposed reads', () => {
+seededTest('the bounds count letters: a 12-syllable Hangul word written decomposed reads', () => {
   const word = from(0xac00, 0xd7a3, 12);
   const nfd = `Error: ${word.normalize('NFD')}`;
   assert.strictEqual(screenLine(nfd), nfd.normalize('NFC'));
 });
 
-test('a path\'s spans after the fold land on the right characters (a ligature and an astral Latin letter)', () => {
+seededTest('a path\'s spans after the fold land on the right characters (a ligature and an astral Latin letter)', () => {
   const CONSONANTS = 'bcdfghjklmnpqrstvwxz';
   const seg = `${pick(CONSONANTS, 3)}-${pick(CONSONANTS, 3)}`;
   const t = `x: /a/\ufb00${seg}/\u{10781}x`;
@@ -284,7 +305,7 @@ test('a path\'s spans after the fold land on the right characters (a ligature an
 // (business, 11-28: a token's letters outside ASCII are capped in total, so
 // pieces joined by punctuation can't lift the per-run bounds; past the cap,
 // the rest of the token goes, its readable start kept)
-test('the token cap: an alphabet\'s letters up to 32 in a token, past it the rest withheld', () => {
+seededTest('the token cap: an alphabet\'s letters up to 32 in a token, past it the rest withheld', () => {
   const a = from(0x430, 0x44f, 16);
   const b = from(0x430, 0x44f, 16);
   assert.ok(kept(`Error: ${a}-${b}`), '32 in a token');
@@ -294,7 +315,7 @@ test('the token cap: an alphabet\'s letters up to 32 in a token, past it the res
   assert.strictEqual(screenLine(`Error: ${token}`), `Error: ${token.slice(0, 33)}${WITHHELD}`, 'the 33rd letter on withheld');
 });
 
-test('the token cap: Han, kana or Hangul up to 64 in a token, past it the rest withheld', () => {
+seededTest('the token cap: Han, kana or Hangul up to 64 in a token, past it the rest withheld', () => {
   const p = from(0x4e00, 0x9fff, 32);
   const q = from(0x4e00, 0x9fff, 32);
   assert.ok(kept(`Error: ${p}\u3002${q}`), '64 in a token');
@@ -302,7 +323,7 @@ test('the token cap: Han, kana or Hangul up to 64 in a token, past it the rest w
   assert.strictEqual(screenLine(`Error: ${r}`), `Error: ${r.slice(0, 66)}${WITHHELD}`, 'the 65th on withheld');
 });
 
-test('short digit groups inside a Han run read, counted toward its 32; longer groups are withheld', () => {
+seededTest('short digit groups inside a Han run read, counted toward its 32; longer groups are withheld', () => {
   // (business's examples: "the 3rd test failed", "expected 3, got 2", "line 12")
   for (const t of ['\u7b2c3\u4e2a\u6d4b\u8bd5\u5931\u8d25', '\u671f\u671b3\u4e2a\uff0c\u5b9e\u96452\u4e2a', '\u7b2c12\u884c']) assert.ok(kept(`Error: ${t}`), t);
   assert.ok(kept('Error: \u7b2c123456\u884c'), 'six digits');
@@ -315,32 +336,32 @@ test('short digit groups inside a Han run read, counted toward its 32; longer gr
 
 // (the third medium on the draft, its probes made tests: every value drawn at
 // run time)
-test('a microsecond duration reads only with a plain number: a long digit run before it is withheld', () => {
-  const long = Array.from({length: 30}, () => crypto.randomBytes(1)[0] % 10).join('');
+seededTest('a microsecond duration reads only with a plain number: a long digit run before it is withheld', () => {
+  const long = Array.from({length: 30}, () => draw(10)).join('');
   assert.ok(!kept(`took ${long}\u00b5s`), 'micro');
   assert.ok(!kept(`took ${long}\u03bcs`), 'mu');
 });
 
-test('symbols are capped per token too: short runs repeated within one token are withheld past 4', () => {
+seededTest('symbols are capped per token too: short runs repeated within one token are withheld past 4', () => {
   const MARKS = ['\u2190', '\u2191', '\u2192', '\u2193', '\u2022', '\u25c6', '\u25c7', '\u25a0', '\u25a1'];
   const token = Array.from({length: 10}, () => fromSet(MARKS, 4)).join('.');
   assert.ok(!kept(`x ${token}`), JSON.stringify(screenLine(`x ${token}`)));
 });
 
-test('marks on Han, kana or Hangul never read; an alphabet\'s letter carries at most one', () => {
+seededTest('marks on Han, kana or Hangul never read; an alphabet\'s letter carries at most one', () => {
   const han = Array.from({length: 10}, () => from(0x4e00, 0x9fff, 1) + from(0x300, 0x36f, 1)).join('');
   assert.ok(!kept(`x ${han}`), 'a mark on each Han');
   const greek = Array.from({length: 10}, () => from(0x3b1, 0x3c9, 1) + from(0x300, 0x36f, 2)).join('');
   assert.ok(!kept(`x ${greek}`), 'two marks on each Greek letter');
 });
 
-test('halfwidth sound marks count toward the token cap', () => {
+seededTest('halfwidth sound marks count toward the token cap', () => {
   const token = Array.from({length: 10}, () => fromSet(['\uff9e', '\uff9f'], 30)).join('.');
   assert.ok(!kept(`x ${token}`), 'a long run of halfwidth sound marks');
 });
 
-test('digits before a Han run count toward its 32 and the token\'s 64', () => {
-  const digits = Array.from({length: 6}, () => crypto.randomBytes(1)[0] % 10).join('');
+seededTest('digits before a Han run count toward its 32 and the token\'s 64', () => {
+  const digits = Array.from({length: 6}, () => draw(10)).join('');
   assert.ok(!kept(`Error: ${digits}${from(0x4e00, 0x9fff, 32)}`), '6 digits then 32 Han: 38 in the run');
   assert.ok(kept(`Error: 3${from(0x4e00, 0x9fff, 20)}`), 'a short count before a short run reads');
 });
@@ -604,14 +625,30 @@ test('a readable step name is unchanged, a named step\'s and a run step\'s alike
 
 // (a value split into short quoted pieces, as screenBlock judges a line; and a withheld mark the name's bound
 // would split, kept whole -- the medium on the step names)
-test('a step\'s name split into short quoted pieces is screened as a line\'s would be', () => {
-  const v = value();
-  const pieces = [v.slice(0, 4), v.slice(4, 8), v.slice(8, 12), v.slice(12, 16)];
+// (each piece letters and a digit, so none reads as a word: a piece that does
+// stays visible unless the pieces join into a long enough value, a limit of
+// the screen pinned in the next test)
+seededTest('a step\'s name split into short quoted pieces is screened as a line\'s would be', () => {
+  const LETTERS = ALNUM.replace(/[0-9]/g, '');
+  const piece = () => { const at = draw(4); const l = fromSet(LETTERS, 3); return `${l.slice(0, at)}${draw(8) + 2}${l.slice(at)}`; };
+  const pieces = [piece(), piece(), piece(), piece()];
   const name = `Run deploy --key ${pieces.map((p) => `"${p}"`).join(' ')}`;
   const out = extractErrors([{name, lines: MOCHA_ASSERT}], 40, [{name, conclusion: 'failure'}]);
   const lineScreen = require('../lib/values').screenBlock([name.slice(4)])[0];
-  assert.ok(!pieces.some((p) => out.failingStep.includes(p)), out.failingStep);
+  for (const p of pieces) assert.ok(!out.failingStep.includes(p), `${p} withheld: ${out.failingStep}`);
   assert.strictEqual(out.failingStep, `Run ${lineScreen}`);
+});
+
+// (a limit, as the README states it: short quoted pieces are hidden as a whole
+// only when they join into a long enough value; otherwise a piece that reads
+// like a word stays visible)
+test('a split value\'s piece that reads like a word stays visible: a limit of the screen, a line\'s and a step name\'s alike', () => {
+  const pieces = ['Zios', 'aB3d', 'x9Yz', 'Q2wE'];
+  const name = `Run deploy --key ${pieces.map((p) => `"${p}"`).join(' ')}`;
+  const out = extractErrors([{name, lines: MOCHA_ASSERT}], 40, [{name, conclusion: 'failure'}]);
+  const lineScreen = require('../lib/values').screenBlock([name.slice(4)])[0];
+  assert.strictEqual(out.failingStep, `Run ${lineScreen}`);
+  assert.deepStrictEqual(pieces.filter((p) => out.failingStep.includes(p)), ['Zios'], out.failingStep);
 });
 
 test('a long step name cut at its bound keeps a withheld mark whole', () => {
