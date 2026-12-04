@@ -115,7 +115,9 @@ letters (other alphabets) in a token may not be screened.
 This part does not redact; pass its output through ch-step-redact, as the pack
 does. The screen is a second layer, not a guarantee: a short secret, one written
 in groups, or one that reads like ordinary words or a plain number can still
-pass, and occasionally a longer one, whole or in part.
+pass, and occasionally a longer one, whole or in part. A value split into short
+quoted pieces is hidden as a whole only when the pieces join into a long enough
+value; otherwise, pieces that read like words stay visible.
 
 ## Development
 
