@@ -291,3 +291,77 @@ test('a count a passing test printed reaches no further back than its run\'s own
   ]), 40);
   assert.ok(texts(out).includes('Error: expected refusal'), JSON.stringify(texts(out)));
 });
+
+test('mocha --parallel: a suite\'s title that reads as an error is still a title: the lines above it are kept', () => {
+  const out = extractErrors(step([
+    '  A',
+    '    ✔ a1',
+    '    ✔ a2',
+    'TypeError: cannot read x (the failing test b2 printed this)',
+    '    at foo (/w/b.js:3:1)',
+    '  ValidationError',
+    '    ✔ b1',
+    '    1) b2',
+    ...counts(3, 1),
+    ...failureBlock(1, 'b2', 'Error: b2 failed'),
+  ]), 40);
+  // (the title is a boundary for the lines above it; itself, a matched line
+  // between two passing marks, it is left out as the rules say)
+  assert.ok(texts(out).includes('TypeError: cannot read x (the failing test b2 printed this)'), JSON.stringify(texts(out)));
+  assert.ok(!texts(out).includes('ValidationError'), JSON.stringify(texts(out)));
+  assert.strictEqual(out.passingOutput, 1);
+});
+
+test('mocha --parallel: a file of tests outside any describe prints no title; its marks\' smaller indent keeps its output', () => {
+  const out = extractErrors(step([
+    '  A',
+    '    ✔ a1',
+    '    ✔ a2',
+    'TypeError: cannot read x (the failing test b2 printed this)',
+    '  ✔ b1',
+    '  1) b2',
+    ...counts(3, 1),
+    ...failureBlock(1, 'b2', 'Error: b2 failed'),
+  ]), 40);
+  assert.ok(texts(out).includes('TypeError: cannot read x (the failing test b2 printed this)'), JSON.stringify(texts(out)));
+  assert.strictEqual(out.passingOutput, undefined);
+});
+
+test('a line left out is counted once', () => {
+  const out = extractErrors(step([
+    '  A',
+    '    ✔ a0',
+    '    1) a1',
+    'FAIL docs/x.md:3',
+    '    ✔ a2',
+    '    TypeError: inner',
+    '    ✔ a3',
+    ...counts(3, 1),
+    ...failureBlock(1, 'a1', 'Error: a1 failed'),
+  ]), 40);
+  assert.ok(!texts(out).includes('TypeError: inner'), JSON.stringify(texts(out)));
+  assert.strictEqual(out.passingOutput, 1);
+});
+
+test('a severity word in brackets is the line\'s own, not a runner\'s tag: a passing test\'s [ERROR] line is left out', () => {
+  const out = extractErrors(step(['  A', '    ✔ a1', '[ERROR] Error: boom', '    ✔ a2', '    1) a3', ...counts(2, 1),
+    ...failureBlock(1, 'a3', 'Error: a3 failed')]), 40);
+  assert.ok(!texts(out).includes('[ERROR] Error: boom'), JSON.stringify(texts(out)));
+  assert.strictEqual(out.passingOutput, 1);
+});
+
+test('a serial run: a line below a suite\'s title is its first test\'s, even when that title is shallower than the last mark', () => {
+  const out = extractErrors(step([
+    '  A',
+    '    B',
+    '      ✔ b1',
+    '  C',
+    'Error: c1 printed this and passed',
+    '    ✔ c1',
+    '    1) c2',
+    ...counts(2, 1),
+    ...failureBlock(1, 'c2', 'Error: c2 failed'),
+  ]), 40);
+  assert.ok(!texts(out).includes('Error: c1 printed this and passed'), JSON.stringify(texts(out)));
+  assert.strictEqual(out.passingOutput, 1);
+});

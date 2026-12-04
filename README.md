@@ -27,11 +27,16 @@ These lines are kept as before:
   run that ended without its counts, or another runner's mark;
 - a line before a suite's title: under `mocha --parallel` a file's output is
   printed before its suite's title and its marks;
+- in such a file whose tests sit outside any `describe` (so it prints no
+  title), a line before a mark indented less than the mark before it;
 - a log record that a passing test wrote and that was also written elsewhere
   in the step;
 - a line before a run's first mark, or after its counts;
-- every line of a runner whose mocha run did not fail, and every line in a
+- every line of a runner none of whose mocha runs failed, and every line in a
   step where mocha did not run.
+
+Where a runner runs mocha more than once and one run fails, the passing tests'
+output of its other runs is left out too.
 
 A known limit: other runners' passing marks (node --test's `✔`, Jest's `✓`)
 are not read this way, because where those runners print a test's output
