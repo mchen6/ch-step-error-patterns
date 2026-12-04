@@ -11,15 +11,19 @@ tool, runs in [ch-local](https://github.com/mchen6/ch-local)'s CI.
 
 ## A passing test's own output
 
-In a step where mocha ran (its `N passing (…)` count) and a test failed, a
-matched line between two passing tests' marks (`✔`, `✓`) of one runner is
-treated as a passing test's own output. Mocha prints a test's output before
-its mark, and a suite that tests its own error handling prints errors on
-purpose. Such lines are not kept; `passingOutput` says how many were left out,
-apart from `truncated`.
+In a step where mocha ran and a test failed (its `N passing (…)` and `N
+failing` counts), a matched line between two passing tests' marks (`✔`, `✓`,
+and `√` on Windows) of one runner is treated as a passing test's own output.
+Mocha prints a test's output before its mark, and a suite that tests its own
+error handling prints errors on purpose. A passing mark is read as mocha's
+only when its run's own `N passing` count accounts for it. Such lines are not
+kept; `passingOutput` says how many were left out, apart from `truncated`.
 
 These lines are kept as before:
-- a line next to a failure's mark, a failing hook's included;
+- a line next to a failure's mark (mocha's or another runner's), a failing
+  hook's included;
+- a line next to a passing mark that its run's count does not account for: a
+  run that ended without its counts, or another runner's mark;
 - a line before a run's first mark, or after its counts;
 - every line in a step where no test failed, or where mocha did not run.
 

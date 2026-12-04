@@ -56,7 +56,7 @@ test('only between two passing marks: before the first, around a failure, a fail
     '    ✔ sixth',
     '    Error: another passing test logs this',
     '    ✔ seventh',
-    ...counts(4, 2),
+    ...counts(5, 2),
     ...failureBlock(1, 'third', 'AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:'),
     ...failureBlock(2, '"before each" hook for "fifth"', 'Error: the hook failed'),
   ]), 40);
@@ -119,10 +119,97 @@ test('one runner\'s marks never place another\'s line: parallel runs keep their 
     '[a.test.js] Error: a passing test logs this',
     '[a.test.js]     ✔ second',
     '[b.test.js]     1) third',
-    ...counts(2, 1),
+    '[a.test.js]   2 passing (5ms)',
+    '[b.test.js]   0 passing (5ms)',
+    '[b.test.js]   1 failing',
     ...failureBlock(1, 'third', 'Error: third failed'),
   ]), 40);
   assert.ok(texts(out).includes('[b.test.js] Error: b is failing here'), JSON.stringify(texts(out)));
   assert.ok(!texts(out).includes('[a.test.js] Error: a passing test logs this'), JSON.stringify(texts(out)));
   assert.strictEqual(out.passingOutput, 1);
+});
+
+test('another runner\'s failure in the same step keeps its lines: its marks are no mocha passing marks', () => {
+  const out = extractErrors(step([
+    '▶ node suite',
+    '  ✔ ok one (1ms)',
+    '  ✖ bad one (2ms)',
+    '  Error: node test failed here',
+    '      at TestContext.<anonymous> (test/n.test.js:4:9)',
+    '  ✔ ok two (1ms)',
+    'ℹ fail 1',
+    '    ✔ mocha first',
+    '    Error: a passing test logs this',
+    '    ✔ mocha second',
+    '    1) mocha third',
+    ...counts(2, 1),
+    ...failureBlock(1, 'mocha third', 'Error: third failed'),
+  ]), 40);
+  assert.ok(texts(out).includes('Error: node test failed here'), JSON.stringify(texts(out)));
+  assert.ok(!texts(out).includes('Error: a passing test logs this'), JSON.stringify(texts(out)));
+  assert.strictEqual(out.passingOutput, 1);
+});
+
+test('a run that ended without its counts keeps its last lines: the next run\'s passing marks do not reach back', () => {
+  const out = extractErrors(step([
+    '    ✔ a',
+    '    ✔ b',
+    'Error: Cannot find module \'gone\'',
+    '    ✔ c',
+    '    Error: a passing test logs this',
+    '    ✔ d',
+    '    1) e',
+    ...counts(2, 1),
+    ...failureBlock(1, 'e', 'Error: e failed'),
+  ]), 40);
+  assert.ok(texts(out).includes('Error: Cannot find module \'gone\''), JSON.stringify(texts(out)));
+  assert.strictEqual(out.passingOutput, 1);
+});
+
+test('mocha\'s own count says a test failed, whatever its error looks like', () => {
+  const out = extractErrors(step([
+    '    ✔ first',
+    '    Error: a passing test logs this',
+    '    ✔ second',
+    '    1) third',
+    ...counts(2, 1),
+    '  1) widgets',
+    '       third:',
+    '     the string "boom" was thrown, throw an Error :)',
+  ]), 40);
+  // (few lines matched, so the step's last lines follow as they are, kind
+  // tail: the passing test's line is among them, but not as an error)
+  assert.ok(!out.lines.some((l) => l.kind !== 'tail' && l.text.trim() === 'Error: a passing test logs this'), JSON.stringify(out.lines));
+  assert.strictEqual(out.passingOutput, 1);
+});
+
+test('on Windows mocha marks a passing test √', () => {
+  const out = extractErrors(step(['    √ first', '    Error: a passing test logs this', '    √ second', '    1) third', ...counts(2, 1),
+    ...failureBlock(1, 'third', 'Error: third failed')]), 40);
+  assert.ok(!texts(out).includes('Error: a passing test logs this'), JSON.stringify(texts(out)));
+  assert.strictEqual(out.passingOutput, 1);
+});
+
+test('a passing test\'s assertion gives no value block: the values shown are the failure\'s', () => {
+  const out = extractErrors(step([
+    '    ✔ first',
+    '    AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:',
+    '',
+    '    111 !== 222',
+    '',
+    '    ✔ second',
+    '    1) third',
+    ...counts(2, 1),
+    '  1) widgets',
+    '       third:',
+    '',
+    '      AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:',
+    '',
+    '      333 !== 444',
+    '',
+    '      at Context.<anonymous> (test/w.test.js:10:5)',
+  ]), 40);
+  const shown = JSON.stringify(out.details || null);
+  assert.ok(!shown.includes('111') && !shown.includes('222'), shown);
+  assert.ok(shown.includes('333') && shown.includes('444'), shown);
 });
