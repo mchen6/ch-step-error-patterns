@@ -83,9 +83,9 @@ test('readable lines are unchanged: words, paths with line numbers, a test name,
 
 // (the failure signature is made from these lines: a cache keyed on the rules
 // is rebuilt)
-test('the rules name this version: 9', () => {
-  assert.strictEqual(RULES, 9);
-  assert.strictEqual(run(['Error: boom']).rules, 9);
+test('the rules name this version: 10', () => {
+  assert.strictEqual(RULES, 10);
+  assert.strictEqual(run(['Error: boom']).rules, 10);
 });
 
 // (business's choice, 11-28, for lines and details alike: words in any script

@@ -183,6 +183,11 @@
             "title": "whether lines were left out to stay within maxLines",
             "type": "boolean"
           },
+          "passingOutput": {
+            "title": "how many matched lines were left out as a passing test's own output, repeats included: for a runner whose mocha run failed, a line between two of its passing marks that its run's count accounts for. Not counted in truncated; absent when none",
+            "type": "integer",
+            "minimum": 1
+          },
           "rules": {
             "title": "the version of these rules: a failure signature made from lines of other rules does not match",
             "type": "integer",

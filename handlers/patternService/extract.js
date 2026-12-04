@@ -1,6 +1,6 @@
 'use strict';
 // ch-step-error-patterns/patternService.extract: {steps, maxLines?} ->
-// {failingStep, lines, truncated}.
+// {failingStep, lines, truncated, passingOutput?}.
 const {extractErrors} = require('../../lib/patterns');
 
 const DEFAULT_MAX = 40;
