@@ -92,7 +92,10 @@ test('the rules name this version: 10', () => {
 // read as words, symbols are kept, and a token mixing letters and digits in a
 // script other than ASCII is withheld)
 const {screenLine} = require('../lib/values');
-const pick = (alphabet, n) => [...crypto.randomBytes(n)].map((b) => alphabet[b % alphabet.length]).join('');
+// (inside a seededTest below, from its seed)
+let draw = null;
+const pick = (alphabet, n) => (draw != null ? Array.from({length: n}, () => alphabet[draw(alphabet.length)])
+  : [...crypto.randomBytes(n)].map((b) => alphabet[b % alphabet.length])).join('');
 const CYRILLIC = '\u0430\u0431\u0432\u0433\u0434\u0435\u0436\u0437\u0438\u0439\u043a\u043b\u043c\u043d\u043e\u043f\u0440\u0441\u0442\u0443\u0444\u0445\u0446\u0447\u0448\u0449\u044d\u044e\u044f\u0410\u0411\u0412\u0413\u0414\u0415\u0416\u0417\u0418\u041a\u041b\u041c\u041d\u041e\u041f\u0420\u0421\u0422\u0423\u0424\u0425\u0426\u0427\u0428\u042d\u042e\u042f';
 
 test('a run of one script\'s letters reads as words: Cyrillic, Chinese, Japanese (kana and kanji together)', () => {
@@ -160,21 +163,29 @@ test('a path under a home folder in another script keeps its readable parts: the
 });
 
 
-// (the draws from here on are seeded, so a run can be repeated: the seed is
-// fixed, named in every failing assertion's message, and can be set with
-// CH_PATTERNS_TEST_SEED. Each test draws from a stream of its own, made of the
-// seed and its name, so a test run alone draws what it draws in the file. A
-// value a screen keeps by chance -- one that happens to read as words -- would
-// otherwise fail a run now and then)
+// (a test written with seededTest draws its values -- from(), fromSet(), pick()
+// and draw() -- from a seed, so a run can be repeated: the seed is fixed,
+// named in a failure's message, and can be set with CH_PATTERNS_TEST_SEED.
+// Each test draws from a stream of its own, made of the seed and its name, so
+// a test run alone draws what it draws in the file. A value a screen keeps by
+// chance -- one that happens to read as words -- would otherwise fail a run
+// now and then)
 const SEED = process.env.CH_PATTERNS_TEST_SEED || 'lines-screened-1';
-let draw = null;   // (n) -> an integer below n, from the running test's stream
+// (draw: (n) -> an integer below n, from the running test's stream; declared
+// above pick(), which uses it)
 const seededTest = (name, fn) => test(name, () => {
   let count = 0;
   draw = (n) => crypto.createHash('sha256').update(`${SEED}\0${name}\0${count++}`).digest().readUInt32BE(0) % n;
   try {
     fn();
   } catch (e) {
-    if (e != null && typeof(e.message) === 'string') e.message += ` (seed ${SEED})`;
+    // (node --test prints the stack, made with the message before this: both)
+    if (e != null && typeof(e.message) === 'string') {
+      const old = e.message;
+      e.message += ` (seed ${SEED})`;
+      const at = typeof(e.stack) === 'string' ? e.stack.indexOf(old) : -1;
+      if (at >= 0) e.stack = `${e.stack.slice(0, at)}${e.message}${e.stack.slice(at + old.length)}`;
+    }
     throw e;
   } finally {
     draw = null;
