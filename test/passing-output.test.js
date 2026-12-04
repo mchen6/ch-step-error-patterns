@@ -118,14 +118,35 @@ test('one runner\'s marks never place another\'s line: parallel runs keep their 
     '[b.test.js] Error: b is failing here',
     '[a.test.js] Error: a passing test logs this',
     '[a.test.js]     ✔ second',
-    '[b.test.js]     1) third',
+    '[a.test.js]     1) a third',
+    '[b.test.js]     1) b third',
     '[a.test.js]   2 passing (5ms)',
+    '[a.test.js]   1 failing',
     '[b.test.js]   0 passing (5ms)',
     '[b.test.js]   1 failing',
-    ...failureBlock(1, 'third', 'Error: third failed'),
+    ...failureBlock(1, 'b third', 'Error: third failed'),
   ]), 40);
   assert.ok(texts(out).includes('[b.test.js] Error: b is failing here'), JSON.stringify(texts(out)));
   assert.ok(!texts(out).includes('[a.test.js] Error: a passing test logs this'), JSON.stringify(texts(out)));
+  assert.strictEqual(out.passingOutput, 1);
+});
+
+test('only a runner whose own mocha run failed: another runner\'s passing tests keep their output', () => {
+  const out = extractErrors(step([
+    '[a.test.js]     ✔ first',
+    '[a.test.js] Error: a passing test logs this',
+    '[a.test.js]     ✔ second',
+    '[b.test.js]     ✔ b first',
+    '[b.test.js] Error: b\'s passing test logs this',
+    '[b.test.js]     ✔ b second',
+    '[b.test.js]     1) b third',
+    '[a.test.js]   2 passing (5ms)',
+    '[b.test.js]   2 passing (5ms)',
+    '[b.test.js]   1 failing',
+    ...failureBlock(1, 'b third', 'Error: third failed'),
+  ]), 40);
+  assert.ok(texts(out).includes('[a.test.js] Error: a passing test logs this'), JSON.stringify(texts(out)));
+  assert.ok(!texts(out).includes('[b.test.js] Error: b\'s passing test logs this'), JSON.stringify(texts(out)));
   assert.strictEqual(out.passingOutput, 1);
 });
 
@@ -212,4 +233,61 @@ test('a passing test\'s assertion gives no value block: the values shown are the
   const shown = JSON.stringify(out.details || null);
   assert.ok(!shown.includes('111') && !shown.includes('222'), shown);
   assert.ok(shown.includes('333') && shown.includes('444'), shown);
+});
+
+// (a JSON log record: repeats of one in a step are one line, at its first copy)
+const record = (msg) => JSON.stringify({level: 50, time: 1, msg});
+
+test('a log record a passing test and the failed test both wrote is kept: the failed test\'s copy counts', () => {
+  const out = extractErrors(step([
+    '    ✔ first',
+    record('connection refused'),
+    '    ✔ second',
+    record('connection refused'),
+    '    1) third',
+    ...counts(2, 1),
+    ...failureBlock(1, 'third', 'Error: third failed'),
+  ]), 40);
+  assert.ok(texts(out).includes('connection refused'), JSON.stringify(texts(out)));
+  assert.strictEqual(out.passingOutput, undefined);
+});
+
+test('a record a passing test wrote three times counts three', () => {
+  const out = extractErrors(step(['    ✔ first', record('retrying'), record('retrying'), record('retrying'), '    ✔ second', '    1) third',
+    ...counts(2, 1), ...failureBlock(1, 'third', 'Error: third failed')]), 40);
+  assert.ok(!texts(out).includes('retrying'), JSON.stringify(texts(out)));
+  assert.strictEqual(out.passingOutput, 3);
+});
+
+test('mocha --parallel: a file\'s output comes before its suite\'s title and marks, and is kept', () => {
+  const out = extractErrors(step([
+    '  a suite',
+    '    ✔ a first',
+    '    ✔ a second',
+    'Error: db locked',
+    '  b suite',
+    '    ✔ b first',
+    '    1) b second',
+    ...counts(3, 1),
+    ...failureBlock(1, 'b second', 'Error: b second failed'),
+  ]), 40);
+  assert.ok(texts(out).includes('Error: db locked'), JSON.stringify(texts(out)));
+  assert.strictEqual(out.passingOutput, undefined);
+});
+
+test('a count a passing test printed reaches no further back than its run\'s own count', () => {
+  const out = extractErrors(step([
+    '▶ node suite',
+    '  ✔ node first (1ms)',
+    '  Error: expected refusal',
+    '  ✔ node second (1ms)',
+    'ℹ tests 2',
+    '    ✔ mocha first',
+    '  40 passing (1s)',
+    '    ✔ mocha second',
+    '    1) mocha third',
+    ...counts(2, 1),
+    ...failureBlock(1, 'mocha third', 'Error: third failed'),
+  ]), 40);
+  assert.ok(texts(out).includes('Error: expected refusal'), JSON.stringify(texts(out)));
 });

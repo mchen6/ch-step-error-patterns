@@ -11,21 +11,27 @@ tool, runs in [ch-local](https://github.com/mchen6/ch-local)'s CI.
 
 ## A passing test's own output
 
-In a step where mocha ran and a test failed (its `N passing (…)` and `N
-failing` counts), a matched line between two passing tests' marks (`✔`, `✓`,
-and `√` on Windows) of one runner is treated as a passing test's own output.
-Mocha prints a test's output before its mark, and a suite that tests its own
-error handling prints errors on purpose. A passing mark is read as mocha's
-only when its run's own `N passing` count accounts for it. Such lines are not
-kept; `passingOutput` says how many were left out, apart from `truncated`.
+For a runner whose mocha run failed (its `N passing (…)` and `N failing`
+counts), a matched line between two of its passing tests' marks (`✔`, `✓`, and
+`√` on Windows) is treated as a passing test's own output. Mocha prints a
+test's output before its mark, and a suite that tests its own error handling
+prints errors on purpose. A passing mark is read as mocha's only when its
+run's own `N passing` count accounts for it. Such lines are not kept;
+`passingOutput` says how many were left out, repeats included, apart from
+`truncated`.
 
 These lines are kept as before:
 - a line next to a failure's mark (mocha's or another runner's), a failing
   hook's included;
 - a line next to a passing mark that its run's count does not account for: a
   run that ended without its counts, or another runner's mark;
+- a line before a suite's title: under `mocha --parallel` a file's output is
+  printed before its suite's title and its marks;
+- a log record that a passing test wrote and that was also written elsewhere
+  in the step;
 - a line before a run's first mark, or after its counts;
-- every line in a step where no test failed, or where mocha did not run.
+- every line of a runner whose mocha run did not fail, and every line in a
+  step where mocha did not run.
 
 A known limit: other runners' passing marks (node --test's `✔`, Jest's `✓`)
 are not read this way, because where those runners print a test's output
